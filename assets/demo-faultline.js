@@ -250,13 +250,6 @@
 
   /* ── Live runs ─────────────────────────────────────────────────────── */
 
-  function wsUrl(path) {
-    var base = location.protocol === 'https:' ? 'wss://' : 'ws://';
-    var host = location.host;
-    if (location.port && location.port !== '80' && location.port !== '8085') host = location.hostname + ':8085';
-    return base + host + path;
-  }
-
   function run() {
     if (state.running) return;
     state.running = true;
@@ -313,7 +306,7 @@
     }
 
     try {
-      socket = new WebSocket(wsUrl('/ws/chaos'));
+      socket = new WebSocket(P.wsUrl('/ws/chaos'));
       socket.onmessage = function (event) {
         try { onFrame(JSON.parse(event.data)); } catch (e) { /* ignore malformed frame */ }
       };

@@ -1,0 +1,30 @@
+/* CodeRAG: question, cited answer and sources.
+   Shared controls and tokens come from styles.css. */
+
+.rag-presets { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.8rem; }
+.rag-form { display: flex; gap: 0.5rem; margin-bottom: 1.1rem; }
+.rag-form input {
+  flex: 1; min-width: 0; min-height: 2.75rem; padding: 0.4rem 0.85rem;
+  border: 1.5px solid var(--rule-2); border-radius: var(--r-control); background: var(--well);
+}
+.rag-form input:focus { border-color: var(--fg); outline: none; }
+.rag-answer { padding: 1rem 1.1rem; border-radius: var(--r-control); background: var(--tint); line-height: 1.7; font-size: 1.02rem; }
+.rag-answer.refused { box-shadow: inset 3px 0 0 var(--warn); background: var(--tint-warn); }
+.rag-answer .cite {
+  display: inline-block; min-width: 1.5rem; margin: 0 0.12rem; padding: 0 0.3rem;
+  border: 1.5px solid var(--rule-2); border-radius: 3px; background: transparent;
+  color: var(--fg); font-size: 0.74rem; font-weight: 700; line-height: 1.5; text-align: center;
+  font-variant-numeric: tabular-nums; vertical-align: 0.1em;
+}
+.rag-answer .cite:hover { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.rag-meta { display: block; margin-top: 0.6rem; color: var(--fg-3); font-size: 0.84rem; }
+.rag-sources { list-style: none; padding: 0; margin-top: 0.9rem; display: grid; gap: 0.4rem; }
+.rag-source { border-radius: var(--r-control); box-shadow: inset 0 0 0 1px var(--rule); }
+.rag-source summary { display: grid; grid-template-columns: auto minmax(0, 1fr) 5rem; gap: 0.7rem; align-items: center; padding: 0.6rem 0.8rem; cursor: pointer; list-style: none; }
+.rag-source summary::-webkit-details-marker { display: none; }
+.rag-source .rank { font-weight: 800; font-size: 0.84rem; font-variant-numeric: tabular-nums; }
+.rag-source .where { font: 400 0.74rem var(--mono); font-stretch: 85%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rag-source .score { display: grid; gap: 0.2rem; font-size: 0.8rem; color: var(--fg-2); text-align: right; font-variant-numeric: tabular-nums; }
+.rag-source .score i { display: block; height: 3px; border-radius: 2px; background: var(--fg); margin-left: auto; }
+.rag-source pre { margin: 0 0.8rem 0.8rem; padding: 0.7rem 0.8rem; max-height: 18rem; overflow: auto; border-radius: 3px; background: var(--well); font: 400 0.74rem/1.6 var(--mono); font-stretch: 85%; }
+.rag-source.flash { box-shadow: inset 0 0 0 2px var(--fg); }

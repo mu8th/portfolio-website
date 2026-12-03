@@ -1,0 +1,31 @@
+/* FaultLine: chaos experiment chart, verdict and hypotheses.
+   Shared controls and tokens come from styles.css. */
+
+.chaos-verdict { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.9rem; margin-bottom: 0.9rem; }
+.verdict-word { font-stretch: 125%; font-weight: 800; font-size: 1.5rem; letter-spacing: -0.01em; }
+.verdict-word.pass { color: var(--pass); }
+.verdict-word.fail { color: var(--fail); }
+.verdict-detail { color: var(--fg-2); font-size: 0.95rem; }
+.chaos-results { display: grid; gap: 1.25rem; margin-top: 1.25rem; }
+@media (min-width: 860px) { .chaos-results { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); } }
+.hypotheses { list-style: none; padding: 0; border-top: 1px solid var(--rule); }
+.hypotheses li {
+  display: grid; grid-template-columns: 1.3rem minmax(0, 1fr) auto; gap: 0.7rem; align-items: baseline;
+  padding: 0.6rem 0; border-bottom: 1px solid var(--rule); font-size: 0.94rem;
+}
+.hypotheses .mark { font-weight: 800; }
+.hypotheses .pass .mark { color: var(--pass); }
+.hypotheses .fail .mark { color: var(--fail); }
+.hypotheses .measured { color: var(--fg-2); font-size: 0.86rem; text-align: right; font-variant-numeric: tabular-nums; }
+.before-after { padding: 0.9rem 1rem; border-radius: var(--r-control); background: var(--tint); font-size: 0.93rem; }
+.before-after h4 { font-size: 0.86rem; color: var(--fg-2); font-weight: 520; letter-spacing: 0; line-height: 1.4; margin-bottom: 0.4rem; }
+.before-after .ba-values { font-stretch: 125%; font-weight: 760; font-size: 1.35rem; font-variant-numeric: tabular-nums; }
+.before-after .ba-values .good { color: var(--pass); }
+.before-after .ba-values .bad { color: var(--fail); }
+.before-after p { color: var(--fg-3); font-size: 0.84rem; margin-top: 0.4rem; }
+.log { margin-top: 1rem; font-size: 0.88rem; }
+.log summary { cursor: pointer; color: var(--fg-2); width: fit-content; font-weight: 560; }
+.log summary:hover { color: var(--fg); }
+.log-lines { list-style: none; padding: 0.6rem 0 0; max-height: 14rem; overflow: auto; font: 400 0.7rem/1.7 var(--mono); font-stretch: 85%; color: var(--fg-2); }
+.log-lines .err { color: var(--fail); }
+.log-lines .ok { color: var(--pass); }

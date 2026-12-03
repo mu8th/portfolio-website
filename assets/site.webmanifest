@@ -1,19 +1,19 @@
 {
   "name": "Muath Alsawaier | Backend systems and developer tooling",
   "short_name": "Muath",
-  "description": "Eight backend and developer-tooling projects, each with a live demo.",
+  "description": "Nine backend and developer-tooling projects, each with a live demo.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#0e1117",
-  "theme_color": "#0e1117",
+  "background_color": "#0a0e24",
+  "theme_color": "#0a0e24",
   "icons": [
     {
-      "src": "assets/favicon-192x192.png",
+      "src": "favicon-192x192.png",
       "sizes": "192x192",
       "type": "image/png"
     },
     {
-      "src": "assets/favicon-512x512.png",
+      "src": "favicon-512x512.png",
       "sizes": "512x512",
       "type": "image/png"
     }

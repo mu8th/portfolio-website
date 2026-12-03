@@ -1,0 +1,31 @@
+/* Vulnerability Scanner: graded sample app and snippet scan.
+   Shared controls and tokens come from styles.css. */
+
+.scan-scores { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem 1.5rem; margin-bottom: 1.25rem; padding-bottom: 1.1rem; border-bottom: 1px solid var(--rule); }
+@media (min-width: 720px) { .scan-scores { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.score-box b { display: block; font-stretch: 125%; font-weight: 800; font-size: 1.9rem; line-height: 1.1; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+.score-box span { color: var(--fg-2); font-size: 0.86rem; }
+.score-box.good b { color: var(--pass); }
+.score-box.warn b { color: var(--warn); }
+.scan-files { display: grid; gap: 1rem; max-height: 32rem; overflow: auto; padding-right: 0.25rem; }
+.scan-file h4 { font: 400 0.76rem var(--mono); font-stretch: 85%; color: var(--fg-2); margin-bottom: 0.4rem; letter-spacing: 0; }
+.scan-line {
+  display: grid; grid-template-columns: 2.4rem minmax(0, 1fr); gap: 0.25rem 0.6rem;
+  padding: 0.5rem 0.7rem; border-left: 3px solid var(--rule-2);
+  border-radius: 2px; margin-bottom: 0.3rem; background: var(--tint);
+}
+.scan-line .ln { color: var(--fg-3); font: 400 0.74rem/1.7 var(--mono); font-stretch: 85%; text-align: right; }
+.scan-line pre { margin: 0; overflow-x: auto; font: 400 0.76rem/1.7 var(--mono); font-stretch: 85%; white-space: pre; }
+.scan-line .why { grid-column: 2; color: var(--fg-2); font-size: 0.86rem; }
+.scan-line .verdict { font-weight: 700; margin-right: 0.35rem; }
+.scan-line.true_positive { border-left-color: var(--fail); }
+.scan-line.true_positive .verdict { color: var(--fail); }
+.scan-line.correctly_ignored { border-left-color: var(--pass); }
+.scan-line.correctly_ignored .verdict { color: var(--pass); }
+.scan-line.missed, .scan-line.false_positive { border-left-color: var(--warn); }
+.scan-line.missed .verdict, .scan-line.false_positive .verdict { color: var(--warn); }
+mark.hit { background: rgba(255, 70, 100, 0.3); color: inherit; border-radius: 2px; }
+.snippet-result { margin-top: 0.9rem; }
+.finding { padding: 0.65rem 0.8rem; border-left: 3px solid var(--fail); border-radius: 2px; margin-bottom: 0.4rem; font-size: 0.92rem; background: var(--tint); }
+.finding pre { margin: 0.4rem 0; overflow-x: auto; font: 400 0.76rem/1.7 var(--mono); font-stretch: 85%; }
+.finding p { color: var(--fg-2); font-size: 0.88rem; }

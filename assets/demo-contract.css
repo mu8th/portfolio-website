@@ -1,0 +1,34 @@
+/* API Contract Tester: version diff and response validation.
+   Shared controls and tokens come from styles.css. */
+
+.contract-verdict { margin-bottom: 0.9rem; font-weight: 680; font-size: 1.05rem; }
+.contract-verdict .fail { color: var(--fail); }
+.contract-verdict .pass { color: var(--pass); }
+.contract-verdict span { color: var(--fg-2); font-weight: 420; }
+.contract-grid { display: grid; gap: 1.25rem; }
+@media (min-width: 960px) { .contract-grid { grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr); } }
+.change-list { list-style: none; padding: 0; display: grid; gap: 0.4rem; max-height: 30rem; overflow: auto; }
+.change {
+  width: 100%; text-align: left; display: grid; gap: 0.25rem;
+  padding: 0.65rem 0.8rem; border: 0; border-left: 3px solid var(--pass);
+  border-radius: 2px; background: var(--tint); color: var(--fg);
+}
+.change.breaking { border-left-color: var(--fail); }
+.change:hover { background: rgba(199, 211, 255, 0.13); }
+.change.is-selected { background: rgba(199, 211, 255, 0.18); box-shadow: inset 0 0 0 1px var(--rule-2); }
+.change-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.3rem 0.6rem; }
+.change-target { font-family: var(--mono); font-stretch: 85%; font-size: 0.76rem; }
+.badge { padding: 0.08rem 0.45rem; border-radius: 3px; font-size: 0.74rem; font-weight: 700; }
+.badge.breaking { color: var(--fail); background: var(--tint-fail); }
+.badge.safe { color: var(--pass); background: var(--tint-pass); }
+.badge.dir { color: var(--fg-2); background: var(--tint); font-weight: 520; }
+.change-detail { font-size: 0.9rem; }
+.change-impact { color: var(--fg-2); font-size: 0.86rem; }
+.spec-tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.6rem; margin-bottom: 0.6rem; }
+.spec-tabs .link-btn { margin-left: auto; }
+.validate-grid { display: grid; gap: 1.25rem; }
+@media (min-width: 860px) { .validate-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.violations table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.violations th, .violations td { text-align: left; padding: 0.5rem 0.5rem 0.5rem 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
+.violations th { color: var(--fg-2); font-weight: 520; }
+.violations .breaking, .violations .bad { color: var(--fail); }

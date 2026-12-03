@@ -4,17 +4,17 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Muath Alsawaier | Backend systems and developer tooling</title>
-<meta name="description" content="Muath Alsawaier builds backend systems and developer tooling. Eight projects, each with a live demo running on this page: chaos testing, API contracts, code search, security scanning, profiling and CNC geometry.">
-<meta name="theme-color" content="#0e1117">
+<meta name="description" content="Muath Alsawaier builds backend systems and developer tooling. Nine projects, each with a live demo running on this page: a deterministic simulator that hunts distributed-systems bugs, chaos testing, API contracts, code search, security scanning, profiling and CNC geometry.">
+<meta name="theme-color" content="#0a0e24">
 <link rel="canonical" href="https://muath.online/">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://muath.online/">
 <meta property="og:title" content="Muath Alsawaier | Backend systems and developer tooling">
-<meta property="og:description" content="Eight projects, each with a live demo: chaos experiments, API contract checks, code search with citations, a graded security scanner, a profiler and CNC toolpaths.">
+<meta property="og:description" content="Nine projects, each with a live demo: a simulator that finds the one timeline where a Raft cluster breaks, chaos experiments, API contract checks, code search with citations, a graded security scanner, a profiler and CNC toolpaths.">
 <meta property="og:image" content="https://muath.online/assets/og-image.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Muath Alsawaier: live results from eight backend and developer-tooling projects">
+<meta property="og:image:alt" content="Muath Alsawaier: backend systems and developer tooling, with nine live demos">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="assets/favicon.ico" sizes="any">
 <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32x32.png">
@@ -23,8 +23,15 @@
 <link rel="manifest" href="assets/site.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=20261019">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=Martian+Mono:wdth,wght@75..112.5,100..800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css?v=20261202">
+<link rel="stylesheet" href="assets/demo-worldline.css?v=20261202">
+<link rel="stylesheet" href="assets/demo-faultline.css?v=20261202">
+<link rel="stylesheet" href="assets/demo-contract.css?v=20261202">
+<link rel="stylesheet" href="assets/demo-rag.css?v=20261202">
+<link rel="stylesheet" href="assets/demo-scan.css?v=20261202">
+<link rel="stylesheet" href="assets/demo-profile.css?v=20261202">
+<link rel="stylesheet" href="assets/demo-cnc.css?v=20261202">
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"Person","name":"Muath Alsawaier","url":"https://muath.online/","jobTitle":"Software Engineering Intern","worksFor":{"@type":"Organization","name":"Schweitzer Engineering Laboratories"},"alumniOf":{"@type":"CollegeOrUniversity","name":"Washington State University"},"sameAs":["https://github.com/mu8th","https://www.linkedin.com/in/muath-alsawaier"]}
 </script>
@@ -33,29 +40,30 @@
 
 <a class="skip-link" href="#projects">Skip to projects</a>
 
-<header class="site-header">
+<header class="site-header" data-header>
   <a class="brand" href="#top">Muath Alsawaier</a>
   <nav class="nav" aria-label="Main">
     <a href="#projects">Projects</a>
     <a href="#experience">Experience</a>
     <a href="#skills">Skills</a>
     <a href="#contact">Contact</a>
-    <a class="nav-resume" href="assets/resume.pdf" target="_blank" rel="noopener">Resume</a>
+    <a class="nav-resume" href="assets/resume.pdf" target="_blank" rel="noopener"><span>Resume</span></a>
   </nav>
 </header>
 
 <main id="top">
 
-<!-- Hero: who, what, and the live results of every project -->
-<section class="hero" aria-labelledby="hero-title">
-  <div class="wrap hero-grid">
+<!-- Hero: the statement, in front of a live cluster the visitor can break -->
+<section class="hero on-night" aria-labelledby="hero-title" data-hero>
+  <canvas class="hero-canvas" data-hero-canvas aria-hidden="true"></canvas>
+  <div class="hero-labels" data-hero-labels></div>
+  <div class="wrap hero-inner">
     <div class="hero-copy">
-      <p class="hero-name">Muath Alsawaier</p>
-      <h1 id="hero-title">I build backend systems and developer tools, and prove they work.</h1>
+      <h1 id="hero-title"><span>I build backend systems</span> <span>and developer tools,</span> <span>and prove they work.</span></h1>
       <p class="hero-intro">
         Software engineering intern at Schweitzer Engineering Laboratories and Software
         Engineering student at Washington State University, graduating December 2026.
-        The personal projects below all run live on this page.
+        Every project on this page is running, starting with the cluster on this screen.
       </p>
       <div class="hero-actions">
         <a class="btn btn-primary" href="#projects">See the projects</a>
@@ -63,36 +71,50 @@
         <a class="btn" href="https://github.com/mu8th" target="_blank" rel="noopener">GitHub</a>
         <a class="btn" href="https://www.linkedin.com/in/muath-alsawaier" target="_blank" rel="noopener">LinkedIn</a>
       </div>
-      <p class="hero-facts" data-summary>Eight live demos, measured on this server.</p>
     </div>
 
-    <section class="board" aria-labelledby="board-title">
-      <div class="board-head">
-        <h2 id="board-title">Live results</h2>
-        <span class="board-note" data-board-note>Measuring on the server…</span>
+    <!-- The console for the cluster drawn on the canvas -->
+    <aside class="cluster" aria-labelledby="cluster-title" data-cluster>
+      <div class="cluster-say">
+        <h2 id="cluster-title">Break this cluster</h2>
+        <p class="cluster-lead">
+          Five Raft nodes are replicating a key-value store inside WorldLine, my deterministic
+          simulator. Crash one, or cut the network. A write that was acknowledged must never be lost.
+        </p>
       </div>
-      <ol class="board-list">
-        <li><a href="#project-faultline"><span class="board-name">FaultLine</span><span class="board-value" data-board="faultline">…</span></a></li>
-        <li><a href="#project-contract"><span class="board-name">API Contract Tester</span><span class="board-value" data-board="contract">…</span></a></li>
-        <li><a href="#project-rag"><span class="board-name">CodeRAG</span><span class="board-value" data-board="rag">…</span></a></li>
-        <li><a href="#project-scan"><span class="board-name">Vulnerability Scanner</span><span class="board-value" data-board="scan">…</span></a></li>
-        <li><a href="#project-profile"><span class="board-name">Performance Profiler</span><span class="board-value" data-board="profile">…</span></a></li>
-        <li><a href="#project-gcode-visualizer"><span class="board-name">G-code Visualizer</span><span class="board-value" data-board="visualizer">…</span></a></li>
-        <li><a href="#project-dxf-converter"><span class="board-name">DXF to G-code</span><span class="board-value" data-board="converter">…</span></a></li>
-        <li><a href="#project-gcode-optimizer"><span class="board-name">G-code Optimizer</span><span class="board-value" data-board="optimizer">…</span></a></li>
-      </ol>
-    </section>
+      <div class="cluster-actions">
+        <button type="button" class="btn btn-warn" data-cluster-act="crash-leader">Crash the leader</button>
+        <button type="button" class="btn btn-warn" data-cluster-act="isolate-leader">Isolate the leader</button>
+        <button type="button" class="btn btn-warn" data-cluster-act="loss">Lose 30% of messages</button>
+        <button type="button" class="btn" data-cluster-act="heal">Heal everything</button>
+      </div>
+      <dl class="readout">
+        <div><dt>Leader</dt><dd data-cluster-leader>…</dd></div>
+        <div><dt>Writes acknowledged</dt><dd data-cluster-acked>…</dd></div>
+        <div><dt>Client history</dt><dd data-cluster-linear>…</dd></div>
+        <div><dt>Raft safety checks</dt><dd data-cluster-safety>…</dd></div>
+      </dl>
+      <div class="cluster-foot">
+        <span data-cluster-status role="status">Starting the simulation…</span>
+        <span class="cluster-links">
+          <button type="button" class="link-btn" data-cluster-pause aria-pressed="false">Pause</button>
+          <a class="link-btn" href="#project-worldline">How it works</a>
+        </span>
+      </div>
+    </aside>
   </div>
 </section>
 
 <!-- Experience right under the hero: the strongest hiring signal -->
-<section class="experience" id="experience" aria-labelledby="experience-title">
+<section class="section experience" id="experience" aria-labelledby="experience-title">
   <div class="wrap">
-    <h2 id="experience-title" class="section-title">Experience</h2>
+    <div class="section-head">
+      <h2 id="experience-title" class="section-title">Experience</h2>
+    </div>
     <div class="roles">
       <article class="role">
-        <p class="role-when">Mar 2026 – present</p>
-        <h3>Software Engineering Intern, Schweitzer Engineering Laboratories</h3>
+        <p class="role-when">Mar 2026 to present</p>
+        <h3>Software Engineering Intern <span>Schweitzer Engineering Laboratories</span></h3>
         <p>
           Python libraries and extensions for the RTAC automation platform that ship to SEL
           customers. Built a context manager that made library load and save up to 15× faster,
@@ -102,8 +124,8 @@
         </p>
       </article>
       <article class="role">
-        <p class="role-when">May – Dec 2025</p>
-        <h3>Software Validation Engineer Intern, Alturas Analytics</h3>
+        <p class="role-when">May to Dec 2025</p>
+        <h3>Software Validation Engineer Intern <span>Alturas Analytics</span></h3>
         <p>
           Took technical ownership of validating two regulated laboratory systems backed by SQL
           Server: T-SQL checks for data integrity and audit trails, and automated OQ/UAT suites
@@ -112,7 +134,7 @@
       </article>
       <article class="role">
         <p class="role-when">Expected Dec 2026</p>
-        <h3>B.S. Software Engineering, Washington State University</h3>
+        <h3>B.S. Software Engineering <span>Washington State University</span></h3>
         <p>Minor in Mathematics. Selected student representative for the ABET accreditation review.</p>
       </article>
     </div>
@@ -120,24 +142,66 @@
 </section>
 
 <!-- Projects -->
-<section class="projects" id="projects" aria-labelledby="projects-title">
+<section class="section projects" id="projects" aria-labelledby="projects-title">
   <div class="wrap">
-    <h2 id="projects-title" class="section-title">Projects</h2>
-    <p class="section-lead">
-      These are my personal projects, and the source for each is on my GitHub. Every demo
-      runs the project's own code on this server and loads its result when you scroll to
-      it. Change the inputs and run it again.
-    </p>
-    <nav class="project-index" aria-label="Jump to a project">
-      <a href="#project-faultline">FaultLine</a>
-      <a href="#project-contract">API Contract Tester</a>
-      <a href="#project-rag">CodeRAG</a>
-      <a href="#project-scan">Vulnerability Scanner</a>
-      <a href="#project-profile">Performance Profiler</a>
-      <a href="#project-gcode-visualizer">G-code Visualizer</a>
-      <a href="#project-dxf-converter">DXF to G-code</a>
-      <a href="#project-gcode-optimizer">G-code Optimizer</a>
-    </nav>
+    <div class="section-head">
+      <h2 id="projects-title" class="section-title">Projects</h2>
+      <p class="section-lead">
+        These are my personal projects, and the source for each is on my GitHub. Every demo
+        runs the project's own code and loads its result when you scroll to it. Change the
+        inputs and run it again.
+      </p>
+    </div>
+
+    <!-- The index doubles as a results board: each row fills in with what its demo measured. -->
+    <ol class="index-list" aria-label="Projects and their latest results">
+      <li><a href="#project-worldline"><span class="index-name">WorldLine</span><span class="index-claim">Finds the timeline in which a distributed system breaks</span><span class="index-value" data-board="worldline">…</span></a></li>
+      <li><a href="#project-faultline"><span class="index-name">FaultLine</span><span class="index-claim">Chaos experiments with a hypothesis and a verdict</span><span class="index-value" data-board="faultline">…</span></a></li>
+      <li><a href="#project-contract"><span class="index-name">API Contract Tester</span><span class="index-claim">Catches API changes that would break existing clients</span><span class="index-value" data-board="contract">…</span></a></li>
+      <li><a href="#project-rag"><span class="index-name">CodeRAG</span><span class="index-claim">Answers questions about a codebase and cites the code</span><span class="index-value" data-board="rag">…</span></a></li>
+      <li><a href="#project-scan"><span class="index-name">Vulnerability Scanner</span><span class="index-claim">A static security pass, graded on known answers</span><span class="index-value" data-board="scan">…</span></a></li>
+      <li><a href="#project-profile"><span class="index-name">Performance Profiler</span><span class="index-claim">Shows which function to fix first, and whether the fix worked</span><span class="index-value" data-board="profile">…</span></a></li>
+      <li><a href="#project-gcode-visualizer"><span class="index-name">G-code Visualizer</span><span class="index-claim">Turns a CNC program into a toolpath you can step through</span><span class="index-value" data-board="visualizer">…</span></a></li>
+      <li><a href="#project-dxf-converter"><span class="index-name">DXF to G-code</span><span class="index-claim">Turns a CAD drawing into the program that cuts it</span><span class="index-value" data-board="converter">…</span></a></li>
+      <li><a href="#project-gcode-optimizer"><span class="index-name">G-code Optimizer</span><span class="index-claim">Shortens the travel between cuts</span><span class="index-value" data-board="optimizer">…</span></a></li>
+    </ol>
+    <p class="index-note" data-board-note>Measuring…</p>
+
+    <!-- WorldLine -->
+    <article class="project" id="project-worldline" data-project="worldline">
+      <header class="project-head">
+        <div>
+          <h3>WorldLine</h3>
+          <p class="outcome">Runs an asyncio service through thousands of simulated timelines, with crashes and network partitions on a seeded schedule, then hands back the shortest replay of the one where it breaks.</p>
+        </div>
+        <div class="project-links">
+          <a href="https://github.com/mu8th/worldline" target="_blank" rel="noopener">Source on GitHub</a>
+          <a href="https://github.com/mu8th/worldline/blob/main/docs/DESIGN.md" target="_blank" rel="noopener">Design notes</a>
+        </div>
+      </header>
+      <div class="demo wl" data-demo="worldline">
+        <div class="demo-bar">
+          <p class="demo-question">One line of this Raft implementation is wrong. In which timeline does it lose data, and how small can the proof be made?</p>
+          <span class="status" data-status role="status">Loading…</span>
+        </div>
+        <div data-wl-root></div>
+      </div>
+      <details class="about-demo">
+        <summary>About this demo</summary>
+        <p>
+          WorldLine replaces the asyncio event loop with one whose clock is a counter, and the
+          network and disks with simulated ones that fail on a schedule drawn from a seed. A run is
+          then a pure function of its seed, so a failure found on the thousandth try replays
+          exactly, and can be shrunk by deleting faults and client operations until none can be
+          removed. The hunt above runs the project's own Python in your browser, compiled to
+          WebAssembly, on as many cores as your machine offers; the server then replays the
+          failing seed and must arrive at the same SHA-256 of the whole trace. The Raft store,
+          its six planted bugs, and the linearizability checker that judges the client history
+          are all part of the project.
+        </p>
+      </details>
+      <ul class="tags"><li>Python</li><li>asyncio</li><li>Deterministic simulation</li><li>Raft</li><li>Linearizability</li><li>WebAssembly</li></ul>
+    </article>
 
     <!-- FaultLine -->
     <article class="project" id="project-faultline" data-project="faultline">
@@ -429,7 +493,7 @@
       <p>Three Python projects that form one pipeline: inspect a program, turn a drawing into a program, then shorten the route between cuts.</p>
     </div>
 
-    <article class="project" id="project-gcode-visualizer" data-project="visualizer">
+    <article class="project is-step" id="project-gcode-visualizer" data-project="visualizer">
       <header class="project-head">
         <div>
           <h3><span class="step-num">1</span>G-code Visualizer</h3>
@@ -493,7 +557,7 @@
       <ul class="tags"><li>Python</li><li>G-code parsing</li><li>Matplotlib</li></ul>
     </article>
 
-    <article class="project" id="project-dxf-converter" data-project="converter">
+    <article class="project is-step" id="project-dxf-converter" data-project="converter">
       <header class="project-head">
         <div>
           <h3><span class="step-num">2</span>DXF to G-code</h3>
@@ -551,7 +615,7 @@
       <ul class="tags"><li>Python</li><li>ezdxf</li><li>Geometry</li></ul>
     </article>
 
-    <article class="project" id="project-gcode-optimizer" data-project="optimizer">
+    <article class="project is-step" id="project-gcode-optimizer" data-project="optimizer">
       <header class="project-head">
         <div>
           <h3><span class="step-num">3</span>G-code Optimizer</h3>
@@ -606,57 +670,61 @@
 </section>
 
 <!-- Skills, each tied to where it shows -->
-<section class="skills" id="skills" aria-labelledby="skills-title">
+<section class="section skills" id="skills" aria-labelledby="skills-title">
   <div class="wrap">
-    <h2 id="skills-title" class="section-title">Skills</h2>
+    <div class="section-head">
+      <h2 id="skills-title" class="section-title">Skills</h2>
+      <p class="section-lead">Each one is listed with where it was used, so it can be checked.</p>
+    </div>
     <dl class="skill-list">
-      <div><dt>Python, asyncio, FastAPI, Pydantic</dt><dd>Personal projects: every demo backend on this page and <a href="#project-faultline">FaultLine's</a> experiment runner.</dd></div>
+      <div><dt>Python, asyncio, FastAPI, Pydantic</dt><dd>Personal projects: every demo backend on this page, <a href="#project-faultline">FaultLine's</a> experiment runner and <a href="#project-worldline">WorldLine's</a> event loop.</dd></div>
+      <div><dt>Distributed systems: Raft, deterministic simulation, linearizability</dt><dd>Personal project: <a href="#project-worldline">WorldLine</a>.</dd></div>
       <div><dt>APIs and contracts: OpenAPI, JSON Schema, WebSocket</dt><dd>Personal project: <a href="#project-contract">API Contract Tester</a>. SEL internship: WebSocket routing and frame handling.</dd></div>
       <div><dt>Testing and quality: pytest, ruff, mypy, GitHub Actions</dt><dd>Personal projects: CI on every repository. Alturas internship: validation suites built to 21 CFR Part 11.</dd></div>
       <div><dt>Performance: profiling, caching, query design</dt><dd>Personal project: <a href="#project-profile">Performance Profiler</a>. SEL internship: 15× faster library load and save.</dd></div>
       <div><dt>Data: SQL, T-SQL, SQLite, PostgreSQL, SQLAlchemy, pandas</dt><dd>Personal project: the <a href="#project-profile">Performance Profiler's</a> N+1 query example. Alturas internship: T-SQL data-integrity checks.</dd></div>
       <div><dt>Retrieval and ML: RAG, BM25, embeddings, Ollama, PyTorch</dt><dd>Personal project: <a href="#project-rag">CodeRAG</a>.</dd></div>
       <div><dt>Security: static analysis, secret detection</dt><dd>Personal project: <a href="#project-scan">Vulnerability Scanner</a>.</dd></div>
-      <div><dt>Also: C#, C/C++, JavaScript, Docker, Modbus, IEC 61131-3 Structured Text</dt><dd>Personal projects: a Docker setup in each repository. SEL internship: RTAC automation work. Also coursework.</dd></div>
+      <div><dt>Also: C#, C/C++, JavaScript, WebGL, Docker, Modbus, IEC 61131-3 Structured Text</dt><dd>Personal projects: this site's visualizations and a Docker setup in each repository. SEL internship: RTAC automation work. Also coursework.</dd></div>
     </dl>
-  </div>
-</section>
-
-<!-- Contact -->
-<section class="contact" id="contact" aria-labelledby="contact-title">
-  <div class="wrap contact-grid">
-    <div>
-      <h2 id="contact-title" class="section-title">Contact</h2>
-      <p class="contact-lead">Open to backend and developer-tooling roles after I graduate in December 2026. Email is the fastest way to reach me.</p>
-      <div class="email-row">
-        <a class="email" href="mailto:muath.reed@gmail.com">muath.reed@gmail.com</a>
-        <button type="button" class="btn" data-copy-email>Copy email</button>
-        <span class="copy-status" data-copy-status role="status"></span>
-      </div>
-      <ul class="contact-links">
-        <li><a href="https://www.linkedin.com/in/muath-alsawaier" target="_blank" rel="noopener">LinkedIn</a></li>
-        <li><a href="https://github.com/mu8th" target="_blank" rel="noopener">GitHub</a></li>
-        <li><a href="assets/resume.pdf" target="_blank" rel="noopener">Resume (PDF)</a></li>
-      </ul>
-    </div>
   </div>
 </section>
 
 </main>
 
-<footer class="site-footer">
-  <div class="wrap footer-inner">
-    <span>© 2026 Muath Alsawaier. Built with HTML, CSS and vanilla JavaScript; demos run on FastAPI.</span>
-    <a href="https://github.com/mu8th/portfolio-website" target="_blank" rel="noopener">Site source</a>
+<!-- Contact -->
+<footer class="contact on-night" id="contact" aria-labelledby="contact-title">
+  <div class="wrap">
+    <h2 id="contact-title" class="section-title">Contact</h2>
+    <p class="contact-lead">Open to backend and developer-tooling roles after I graduate in December 2026. Email is the fastest way to reach me.</p>
+    <div class="email-row">
+      <a class="email" href="mailto:muath.reed@gmail.com">muath.reed@gmail.com</a>
+      <button type="button" class="btn" data-copy-email>Copy email</button>
+      <span class="copy-status" data-copy-status role="status"></span>
+    </div>
+    <ul class="contact-links">
+      <li><a href="https://www.linkedin.com/in/muath-alsawaier" target="_blank" rel="noopener">LinkedIn</a></li>
+      <li><a href="https://github.com/mu8th" target="_blank" rel="noopener">GitHub</a></li>
+      <li><a href="assets/resume.pdf" target="_blank" rel="noopener">Resume (PDF)</a></li>
+    </ul>
+    <div class="site-footer">
+      <div class="footer-inner">
+        <span>© 2026 Muath Alsawaier. HTML, CSS and JavaScript with no framework or build step; demos run on FastAPI.</span>
+        <a href="https://github.com/mu8th/portfolio-website" target="_blank" rel="noopener">Site source</a>
+      </div>
+    </div>
   </div>
 </footer>
 
-<script src="script.js?v=20261018"></script>
-<script src="assets/demo-faultline.js?v=20261018"></script>
-<script src="assets/demo-contract.js?v=20261018"></script>
-<script src="assets/demo-rag.js?v=20261018"></script>
-<script src="assets/demo-scan.js?v=20261018"></script>
-<script src="assets/demo-profile.js?v=20261018"></script>
-<script src="assets/cnc-demos.js?v=20261018"></script>
+<script src="script.js?v=20261202"></script>
+<script src="assets/gl-stage.js?v=20261202"></script>
+<script src="assets/prism.js?v=20261202"></script>
+<script src="assets/hero.js?v=20261202"></script>
+<script src="assets/demo-faultline.js?v=20261202"></script>
+<script src="assets/demo-contract.js?v=20261202"></script>
+<script src="assets/demo-rag.js?v=20261202"></script>
+<script src="assets/demo-scan.js?v=20261202"></script>
+<script src="assets/demo-profile.js?v=20261202"></script>
+<script src="assets/cnc-demos.js?v=20261202"></script>
 </body>
 </html>
