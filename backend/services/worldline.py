@@ -68,7 +68,9 @@ def _load(root: str) -> Any:
     once the package is in ``sys.modules``.
     """
     global _api
-    if _api is None:
+    if _api is not None:
+        return _api
+    if "worldline" not in sys.modules:
         package = Path(root) / "worldline"
         spec = importlib.util.spec_from_file_location(
             "worldline", package / "__init__.py", submodule_search_locations=[str(package)]
@@ -77,8 +79,12 @@ def _load(root: str) -> Any:
             raise RuntimeError(f"cannot load WorldLine from {package}")
         module = importlib.util.module_from_spec(spec)
         sys.modules["worldline"] = module
-        spec.loader.exec_module(module)
-        _api = importlib.import_module("worldline.api")
+        try:
+            spec.loader.exec_module(module)
+        except BaseException:
+            del sys.modules["worldline"]  # as the import system does: no half-made package
+            raise
+    _api = importlib.import_module("worldline.api")
     return _api
 
 

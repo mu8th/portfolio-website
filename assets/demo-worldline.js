@@ -93,23 +93,42 @@
 
   /* ── The hunt ──────────────────────────────────────────────────────── */
 
-  var hunt = { ctx: null, w: 0, h: 0, cols: 1, rows: 1, colW: 0, pitch: 4, gap: 14 };
+  // The few first runs get the whole width and tall rows; as more arrive the
+  // rows get thinner and the field splits into columns that share one time axis.
+  // [columns, row pitch in px], from roomiest to densest.
+  var LAYOUTS = [[1, 9], [1, 6], [1, 4], [2, 4], [3, 4], [4, 4], [5, 3], [6, 3], [8, 3], [10, 3]];
+  var hunt = { ctx: null, w: 0, h: 0, cols: 1, rows: 1, colW: 0, pitch: 4, gap: 18, page: 0 };
 
-  function measureHunt(w, h) {
-    hunt.w = w; hunt.h = h;
-    hunt.pitch = w < 560 ? 3 : 4;
-    hunt.rows = Math.max(10, Math.floor(h / hunt.pitch));
-    var target = w < 560 ? 92 : 150;
-    hunt.cols = Math.max(1, Math.floor((w + hunt.gap) / (target + hunt.gap)));
-    hunt.colW = (w - hunt.gap * (hunt.cols - 1)) / hunt.cols;
+  function layoutFor(count) {
+    var fits = LAYOUTS.filter(function (l) { return (hunt.w - hunt.gap * (l[0] - 1)) / l[0] >= 88; });
+    if (!fits.length) return LAYOUTS[0];   // not laid out yet
+    for (var i = 0; i < fits.length; i++) {
+      if (fits[i][0] * Math.floor(hunt.h / fits[i][1]) >= count) return fits[i];
+    }
+    return fits[fits.length - 1];
+  }
+
+  function capacity(layout) { return layout[0] * Math.floor(hunt.h / layout[1]); }
+
+  function useLayout(layout) {
+    hunt.cols = layout[0]; hunt.pitch = layout[1];
+    hunt.rows = Math.max(1, Math.floor(hunt.h / hunt.pitch));
+    hunt.colW = (hunt.w - hunt.gap * (hunt.cols - 1)) / hunt.cols;
+  }
+
+  // Which page of rows is showing, and how many rows are on it.
+  function pageOf(count) {
+    var densest = capacity(layoutFor(Infinity));
+    var page = Math.floor(Math.max(0, count - 1) / densest);
+    return { page: page, first: page * densest, onPage: count - page * densest };
   }
 
   var huntView = P.canvas2d(el.huntCanvas, function (ctx, w, h) {
-    hunt.ctx = ctx;
-    measureHunt(w, h);
-    var page = Math.floor(Math.max(0, state.rows.length - 1) / (hunt.cols * hunt.rows));
-    var first = page * hunt.cols * hunt.rows;
-    for (var i = first; i < state.rows.length; i++) drawRow(i - first, state.rows[i]);
+    hunt.ctx = ctx; hunt.w = w; hunt.h = h;
+    var at = pageOf(state.rows.length);
+    useLayout(layoutFor(Math.max(1, at.onPage)));
+    hunt.page = at.page;
+    for (var i = at.first; i < state.rows.length; i++) drawRow(i - at.first, state.rows[i]);
   });
 
   // Leaders are told apart by brightness alone: hue is kept for faults and failures.
@@ -120,7 +139,8 @@
     var ctx = hunt.ctx;
     if (!ctx) return;
     var col = Math.floor(slot / hunt.rows), r = slot % hunt.rows;
-    var x0 = col * (hunt.colW + hunt.gap), y = r * hunt.pitch, hgt = hunt.pitch - 1;
+    var x0 = col * (hunt.colW + hunt.gap), y = r * hunt.pitch;
+    var hgt = hunt.pitch > 5 ? hunt.pitch - 2 : hunt.pitch - 1;
     var scale = hunt.colW / row.duration;
     var leaders = row.leaders;
     ctx.fillStyle = 'rgba(199,211,255,0.06)';
@@ -134,8 +154,18 @@
       ctx.fillRect(x0 + t0 * scale, y, Math.max(0.6, (t1 - t0) * scale), hgt);
     }
     if (!row.ok) {
+      var endX = x0 + row.end * scale;
       ctx.fillStyle = C.red;
-      ctx.fillRect(x0 + row.end * scale - 1, y - 1, 3, hgt + 2);
+      ctx.fillRect(endX - 1, y - 2, 3, hgt + 4);
+      // Name the seed beside the row, inside its column.
+      ctx.font = '700 12px Archivo, system-ui, sans-serif';
+      ctx.textBaseline = 'middle';
+      var label = 'seed ' + P.num(row.seed);
+      var room = x0 + hunt.colW - (endX + 8);
+      var fitsRight = room > ctx.measureText(label).width;
+      ctx.textAlign = fitsRight ? 'left' : 'right';
+      ctx.fillText(label, fitsRight ? endX + 8 : endX - 8, Math.min(hunt.h - 7, Math.max(7, y + hgt / 2)));
+      ctx.textAlign = 'left';
     }
   }
 
@@ -203,6 +233,8 @@
       if (epoch !== state.epoch) return;
       credit += last ? Math.min(250, time - last) : 0;
       last = time;
+      // Waiting for the server is not time the next rows get to make up.
+      if (!state.queue.length) credit = Math.min(credit, 50);
       var instant = P.reducedMotion;
       while (state.queue.length) {
         var next = state.queue[0];
@@ -226,10 +258,10 @@
     t.runs++; t.virtual += row.virtual; t.messages += row.messages; t.computeMs += row.ms;
     if (!row.ok) { t.failed++; state.found = row; }
     state.rows.push(row);
-    var capacity = hunt.cols * hunt.rows;
-    var slot = (state.rows.length - 1) % capacity;
-    if (slot === 0 && state.rows.length > 1) huntView.redraw();   // a new page
-    else drawRow(slot, row);
+    // Draw just the new row, unless it needs a denser layout or a new page.
+    var at = pageOf(state.rows.length), layout = layoutFor(at.onPage);
+    if (at.page !== hunt.page || layout[0] !== hunt.cols || layout[1] !== hunt.pitch) huntView.redraw();
+    else drawRow(at.onPage - 1, row);
     updateTally();
     P.setStatus(demo, 'loading', 'Hunting: seed ' + P.num(row.seed));
   }
@@ -546,16 +578,21 @@
   }
 
   function buildStory(run) {
-    var items = [];
-    (run.notes || []).forEach(function (n) { items.push({ t: n[0], who: nameOf(run, n[1]), text: n[2], cls: '' }); });
+    var items = [], told = {};
+    (run.notes || []).forEach(function (n) {
+      items.push({ t: n[0], who: nameOf(run, n[1]), text: n[2], cls: '' });
+      told[n[1] + ':' + n[0]] = true;
+    });
     (run.lifecycle || []).forEach(function (l) {
+      // A node says what it found on disk when it restarts; that line says enough.
+      if (l[2] && told[l[1] + ':' + l[0]]) return;
       items.push({ t: l[0], who: nameOf(run, l[1]), text: l[2] ? 'restarts' : 'crashes', cls: l[2] ? '' : 'is-fault' });
     });
     (run.network || []).forEach(function (n) {
-      var text = n[1] === 'partition' ? 'network partitioned: ' + n[2].map(function (g) { return g.map(function (p) { return nameOf(run, p); }).join(' '); }).join(' | ')
-        : n[1] === 'heal' ? 'network healed'
-        : n[1] === 'netcfg' ? (n[2] ? 'message loss set to ' + P.num(n[2] / 10000, 1) + '%' : 'message loss off')
-        : n[1] + ' ' + nameOf(run, n[2]) + ' to ' + nameOf(run, n[3]);
+      var text = n[1] === 'partition' ? 'split into ' + n[2].map(function (g) { return g.map(function (p) { return nameOf(run, p); }).join(' '); }).join(' | ')
+        : n[1] === 'heal' ? 'healed'
+        : n[1] === 'netcfg' ? (n[2] ? 'drops ' + P.num(n[2] / 10000, 1) + '% of messages' : 'stops dropping messages')
+        : (n[1] === 'cut' ? 'cuts the link ' : 'restores the link ') + nameOf(run, n[2]) + ' to ' + nameOf(run, n[3]);
       items.push({ t: n[0], who: 'network', text: text, cls: n[1] === 'heal' || (n[1] === 'netcfg' && !n[2]) ? '' : 'is-fault' });
     });
     if (run.violation) items.push({ t: run.violation.at_us, who: 'checker', text: run.violation.title, cls: 'is-broke' });
@@ -615,6 +652,8 @@
     var prism = replay.prism;
     var dt = replay.last ? Math.min(0.1, (time - replay.last) / 1000) : 0.016;
     replay.last = time;
+    // Room for the lane names left of the time axis: a larger share on a narrow screen.
+    prism.padLeft = el.replayCanvas.clientWidth < 600 ? 1.9 : 0.95;
     if (replay.playing) {
       var w = prism.window, speed = (w[1] - w[0]) / 7;   // the visible range in about 7 s
       var end = replay.run.violation ? replay.run.violation.at_us / 1000 : w[1];

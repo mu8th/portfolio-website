@@ -51,6 +51,7 @@
   position: absolute; left: 12px; top: 0; white-space: nowrap;
   color: var(--fg-2); font-size: 0.8rem; font-weight: 700; font-variant-numeric: tabular-nums;
 }
+@media (max-width: 599px) { .wl-lane { left: 8px; font-size: 0.74rem; } }
 .wl-lane.is-leader { color: #fff; }
 .wl-lane.is-warn { color: var(--warn); }
 .wl-axis { position: absolute; left: 0; right: 0; bottom: 6px; height: 1.1rem; pointer-events: none; }
@@ -72,7 +73,7 @@
 .wl-story li.is-broke span:last-child, .wl-story li.is-broke .wl-who { color: var(--fail); font-weight: 700; }
 .wl-story li.is-future { opacity: 0.38; }
 .wl-story li.is-now button { background: var(--tint); box-shadow: inset 2px 0 0 var(--fg); }
-@media (max-width: 559px) { .wl-story button { grid-template-columns: 5.6rem minmax(0, 1fr); } .wl-story .wl-who { display: none; } }
+@media (max-width: 559px) { .wl-story button { grid-template-columns: 4.6rem 3.4rem minmax(0, 1fr); gap: 0.45rem; font-size: 0.84rem; } }
 
 .wl-verdict p { color: var(--fg-2); font-size: 0.93rem; line-height: 1.55; margin-top: 0.4rem; }
 .wl-verdict .wl-broke { color: var(--fail); font-weight: 750; font-size: 1.12rem; line-height: 1.35; margin-top: 0; }
