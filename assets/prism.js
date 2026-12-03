@@ -175,7 +175,7 @@
     (run.ops || []).forEach(function (op) {
       if (op[6] < 0 || op[6] / 1000 < from) return;
       var slot = self.slot[op[1]];
-      self.marks.push({ t: op[6] / 1000, slot: slot, kind: op[7] === 'ok' ? 'ack' : 'timeout' });
+      self.marks.push({ t: op[6] / 1000, slot: slot, kind: op[7] === 'ok' ? 'ack' : 'timeout', write: op[2] !== 'get' });
       // The reply that completed an operation arrives at exactly this instant.
       if (op[7] === 'ok') self.acks[slot + ':' + op[6]] = true;
     });
@@ -231,6 +231,8 @@
     this.ringScale = options.ringScale || 1;
     this.parallax = [0, 0];
     this.window = [0, 3000];              // the diagram's time range, ms
+    this.padLeft = options.padLeft || 0.25;   // room left of the diagram's time range, in world units (the range is 6)
+    this.focus = null;                    // process ids the failure flare marks; defaults to evidence.nodes
     this.labels = options.labels || null; // element that receives one button per node
     this.onNode = options.onNode || null;
     this.buttons = [];
@@ -319,7 +321,7 @@
       var halfY = (this._lanes - 1) / 2 + 0.9;
       stage.camera(
         { eye: [-50, 0, 0], target: [0, 0, 0] },
-        { left: -3.25, right: 3.25, bottom: -halfY, top: halfY, near: 0.1, far: 200 }
+        { left: -3 - this.padLeft, right: 3.25, bottom: -halfY, top: halfY, near: 0.1, far: 200 }
       );
       diagram.set(stage.viewProj);
     }
@@ -384,7 +386,7 @@
           var b = Math.min(end, a + piece);
           if (!tunnel && a < now && b > now) {   // split at the cursor so the future is ghosted
             lines.add(p[0], p[1], z(a), p[0], p[1], z(now), rgb[0], rgb[1], rgb[2], style[1], style[1], style[2]);
-            a = now;
+            a = now + 1e-6;
           }
           if (dashed && tunnel) {
             for (var da = a; da < b; da += 70) {
@@ -482,7 +484,7 @@
     if (model.violation) {
       var vt = model.violation.at_us / 1000;
       if (vt >= from && (!tunnel || vt <= now)) {
-        var involved = (model.violation.evidence && model.violation.evidence.nodes) || [];
+        var involved = this.focus || (model.violation.evidence && model.violation.evidence.nodes) || [];
         var slots = involved.map(function (pid) { return model.slot[pid]; }).filter(function (s) { return s !== undefined; });
         if (!slots.length) for (j = 0; j < model.nodes; j++) slots.push(j);
         var vf = fade(vt), vz = z(vt), beat = 0.75 + 0.25 * Math.sin(this.pulse * 5);
@@ -595,6 +597,12 @@
         button.title = name === 'down' ? 'Restart ' + proc.name : 'Crash ' + proc.name;
       }
     }
+  };
+
+  /* Screen x (CSS px inside the canvas) of a time on the diagram's axis. */
+  Prism.prototype.timeToX = function (tMs) {
+    var w0 = this.window[0], w1 = this.window[1];
+    return this.stage.project(0, 0, (tMs - (w0 + w1) / 2) * (6 / (w1 - w0)))[0];
   };
 
   /* Screen position (CSS px inside the canvas) of a process at a time. */

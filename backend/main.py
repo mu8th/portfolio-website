@@ -19,6 +19,11 @@ Endpoints
 * ``GET  /api/chaos``             -- saved FaultLine result for a scenario + run state.
 * ``POST /api/chaos/run``         -- start a FaultLine experiment (one at a time).
 * ``WS   /ws/chaos``              -- live experiment frames (replay first).
+* ``GET  /api/worldline/scenarios`` -- WorldLine's scenarios and planted bugs.
+* ``POST /api/worldline/live``    -- a window of the hero's live cluster, with injected faults.
+* ``POST /api/worldline/explore`` -- run a range of seeds of a scenario (the bug hunt).
+* ``POST /api/worldline/shrink``  -- shrink a failing seed to its smallest schedule.
+* ``POST /api/worldline/run``     -- one complete run, trace included, for a replay.
 * ``/api/cnc/*``                  -- the three CNC demos (see ``cnc_api``).
 
 Every data endpoint degrades gracefully: if an engine or repo is missing it
@@ -51,6 +56,7 @@ from .services import (
     rag,
     repo_stats,
     vuln_scan,
+    worldline,
 )
 from .services.repo_stats import StatsPayload
 
@@ -81,6 +87,7 @@ def health() -> dict:
             "samples": (config.SAMPLES_DIR / contract_diff.OLD_FILE).exists(),
             "code_rag": _code_rag_up(),
             "faultline": (config.FAULTLINE_PKG / "__init__.py").exists(),
+            "worldline": worldline.available(),
         },
     }
 
@@ -133,7 +140,7 @@ def summary() -> dict:
                  "ci_workflows": 0}
         value = {
             "status": "operational",
-            "live_demos": 8,
+            "live_demos": 9,
             "projects_shipped": int(s.get("projects_shipped", 0) or 0),
             "python_lines": int(s.get("python_lines", 0) or 0),
             "test_functions": int(s.get("test_functions", 0) or 0),
@@ -297,6 +304,49 @@ async def ws_chaos(websocket: WebSocket) -> None:
     except Exception:  # pragma: no cover - defensive
         logger.exception("chaos ws stream failed")
         return
+
+
+# ── WorldLine ─────────────────────────────────────────────────────────────
+
+
+async def _worldline(command: str, body: dict | None) -> dict:
+    try:
+        return await worldline.call(command, body or {})
+    except worldline.WorldLineError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        logger.warning("worldline %s failed: %s", command, exc)
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+@app.get("/api/worldline/scenarios")
+async def worldline_scenarios() -> dict:
+    """WorldLine's scenarios, with each planted bug's rule, story and fix."""
+    return await _worldline("scenarios", {})
+
+
+@app.post("/api/worldline/live", dependencies=[Depends(limit("wl-live", 120, 60))])
+async def worldline_live(body: dict | None = None) -> dict:
+    """A window of the hero's live Raft cluster, recomputed with the faults injected so far."""
+    return await _worldline("live", body)
+
+
+@app.post("/api/worldline/explore", dependencies=[Depends(limit("wl-explore", 90, 60))])
+async def worldline_explore(body: dict | None = None) -> dict:
+    """Run a range of seeds of one scenario: one step of a bug hunt."""
+    return await _worldline("explore", body)
+
+
+@app.post("/api/worldline/shrink", dependencies=[Depends(limit("wl-shrink", 12, 60))])
+async def worldline_shrink(body: dict | None = None) -> dict:
+    """Shrink a failing seed to the smallest schedule that still fails the same way."""
+    return await _worldline("shrink", body)
+
+
+@app.post("/api/worldline/run", dependencies=[Depends(limit("wl-run", 40, 60))])
+async def worldline_run(body: dict | None = None) -> dict:
+    """One complete run with its trace, for the replay."""
+    return await _worldline("run", body)
 
 
 class _PublicStaticFiles(StaticFiles):

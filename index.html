@@ -181,23 +181,89 @@
       </header>
       <div class="demo wl" data-demo="worldline">
         <div class="demo-bar">
-          <p class="demo-question">One line of this Raft implementation is wrong. In which timeline does it lose data, and how small can the proof be made?</p>
+          <p class="demo-question">One line of this Raft implementation is wrong. In which timeline does it break, and how small can the proof be made?</p>
           <span class="status" data-status role="status">Loading…</span>
         </div>
-        <div data-wl-root></div>
+
+        <div class="wl-top">
+          <div class="wl-pick">
+            <p class="field-label" id="wl-pick-label">Planted bug</p>
+            <div class="wl-bugs" role="radiogroup" aria-labelledby="wl-pick-label" data-wl-bugs></div>
+            <p class="wl-rule" data-wl-rule></p>
+            <button type="button" class="btn btn-primary wl-go" data-wl-hunt disabled>Hunt for it</button>
+          </div>
+
+          <div class="wl-step wl-hunt">
+            <h4><span class="step-num">1</span>The hunt</h4>
+            <p class="wl-say" data-wl-hunt-say>Each row will be one complete run of the cluster: one seed, its own faults, its own timing. Light is a leader; dark is an election.</p>
+            <div class="wl-hunt-box">
+              <canvas class="wl-hunt-canvas" data-wl-hunt-canvas role="img" aria-label="No runs yet."></canvas>
+            </div>
+            <dl class="wl-tally" data-wl-tally>
+              <div><dt>Timelines run</dt><dd data-wl-t="runs">0</dd></div>
+              <div><dt>Broke</dt><dd data-wl-t="failed">0</dd></div>
+              <div><dt>Cluster time simulated</dt><dd data-wl-t="virtual">0 s</dd></div>
+              <div><dt>Messages simulated</dt><dd data-wl-t="messages">0</dd></div>
+            </dl>
+          </div>
+        </div>
+
+        <div class="wl-step wl-shrink" data-wl-shrink hidden>
+          <h4><span class="step-num">2</span>The shrink</h4>
+          <p class="wl-say" data-wl-shrink-say></p>
+          <div class="wl-shrink-box">
+            <canvas class="wl-shrink-canvas" data-wl-shrink-canvas role="img" aria-label="The failing run's schedule."></canvas>
+          </div>
+          <dl class="wl-tally" data-wl-shrink-tally>
+            <div><dt>Faults</dt><dd data-wl-s="faults">…</dd></div>
+            <div><dt>Client operations</dt><dd data-wl-s="ops">…</dd></div>
+            <div><dt>Runs tried</dt><dd data-wl-s="runs">…</dd></div>
+            <div><dt>Time</dt><dd data-wl-s="time">…</dd></div>
+          </dl>
+          <ol class="wl-plan" data-wl-plan></ol>
+        </div>
+
+        <div class="wl-step wl-replay" data-wl-replay hidden>
+          <h4><span class="step-num">3</span>The replay</h4>
+          <p class="wl-say" data-wl-replay-say></p>
+          <div class="wl-replay-box">
+            <canvas class="wl-replay-canvas" data-wl-replay-canvas role="img" aria-label="Space-time diagram of the failing run."></canvas>
+            <div class="wl-lanes" data-wl-lanes aria-hidden="true"></div>
+            <div class="wl-axis" data-wl-axis aria-hidden="true"></div>
+          </div>
+          <div class="scrubber wl-scrub">
+            <button type="button" class="icon-btn" data-wl-play>Play</button>
+            <label class="sr-only" for="wl-time">Time in the run</label>
+            <input id="wl-time" type="range" min="0" max="1000" value="1000" step="1" data-wl-time>
+            <output for="wl-time" data-wl-time-label>0 ms</output>
+          </div>
+          <div class="wl-zoom" role="group" aria-label="Range shown">
+            <button type="button" class="chip-btn" aria-pressed="true" data-wl-zoom="end">The last half second</button>
+            <button type="button" class="chip-btn" aria-pressed="false" data-wl-zoom="all">The whole run</button>
+          </div>
+          <div class="wl-replay-grid">
+            <div>
+              <p class="field-label">What happened, in order</p>
+              <ol class="wl-story" data-wl-story></ol>
+            </div>
+            <div class="wl-verdict" data-wl-verdict></div>
+          </div>
+        </div>
       </div>
       <details class="about-demo">
         <summary>About this demo</summary>
         <p>
           WorldLine replaces the asyncio event loop with one whose clock is a counter, and the
           network and disks with simulated ones that fail on a schedule drawn from a seed. A run is
-          then a pure function of its seed, so a failure found on the thousandth try replays
-          exactly, and can be shrunk by deleting faults and client operations until none can be
-          removed. The hunt above runs the project's own Python in your browser, compiled to
-          WebAssembly, on as many cores as your machine offers; the server then replays the
-          failing seed and must arrive at the same SHA-256 of the whole trace. The Raft store,
-          its six planted bugs, and the linearizability checker that judges the client history
-          are all part of the project.
+          then a pure function of its seed: the same seed gives the same trace, down to its
+          SHA-256, on any machine. That is what makes a failure found on the thousandth try
+          replayable, and shrinkable by deleting faults and client operations until none can be
+          removed. Everything above runs the project's own code on this server: the hunt runs
+          seeds in order from 0 and stops at the first that breaks a check; the Raft store, its
+          six planted bugs, the four safety checks from the Raft paper and the linearizability
+          checker that judges what clients were told are all part of the project. The cluster at
+          the top of the page is the same code, recomputed from its seed and your faults each
+          time you inject one.
         </p>
       </details>
       <ul class="tags"><li>Python</li><li>asyncio</li><li>Deterministic simulation</li><li>Raft</li><li>Linearizability</li><li>WebAssembly</li></ul>
@@ -720,6 +786,7 @@
 <script src="assets/gl-stage.js?v=20261202"></script>
 <script src="assets/prism.js?v=20261202"></script>
 <script src="assets/hero.js?v=20261202"></script>
+<script src="assets/demo-worldline.js?v=20261202"></script>
 <script src="assets/demo-faultline.js?v=20261202"></script>
 <script src="assets/demo-contract.js?v=20261202"></script>
 <script src="assets/demo-rag.js?v=20261202"></script>

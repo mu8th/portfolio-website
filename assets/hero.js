@@ -149,18 +149,24 @@
     }, function () {
       say('The demo server is unreachable, so the cluster cannot be shown.');
     });
+    if (!P.worldlineHunted) P.board('worldline', 'Server unreachable', 'error');
   }
 
   function say(text) { el.status.textContent = text; }
 
   /* ── Injecting faults ──────────────────────────────────────────────── */
 
-  function inject(fault, verb) {
+  /* Add faults just ahead of the playhead (each a WorldLine fault without its
+     time: ['crash', 'leader', 2500000]) and recompute the future once. */
+  function inject(faults, verb) {
     if (!state.live || state.recording) return;
-    var atMs = Math.max(prism.now + REACT_MS, state.faults.length ? state.faults[state.faults.length - 1][0] / 1000 + 0.001 : 0);
+    if (typeof faults[0] === 'string') faults = [faults];
+    var last = state.faults.length ? state.faults[state.faults.length - 1][0] / 1000 : -1;
+    var atMs = Math.max(prism.now + REACT_MS, last + 0.001);
     if (atMs >= state.duration - 100) return;
-    state.faults.push([Math.round(atMs * 1000)].concat(fault));
-    if (state.faults.length > 60) { restart('Starting a fresh cluster.'); return; }
+    if (state.faults.length + faults.length > 60) { restart('Starting a fresh cluster.'); return; }
+    // Faults at the same instant fire in the order given.
+    faults.forEach(function (fault) { state.faults.push([Math.round(atMs * 1000)].concat(fault)); });
     // Everything after the fault is now unknown: hold the playhead there until the answer arrives.
     state.epoch++;
     state.known = atMs;
@@ -175,9 +181,9 @@
     }, function (error) {
       if (epoch !== state.epoch) return;
       state.loading = false;
-      state.faults.pop();
+      state.faults.length -= faults.length;
       state.known = state.horizon;
-      say(error && error.status === 429 ? error.message : 'The server did not answer; the fault was not applied.');
+      say(error && error.status === 429 ? error.message : 'The server did not answer, so the fault was not applied.');
     });
   }
 
@@ -197,14 +203,12 @@
     else if (name === 'isolate-leader') inject(['isolate', 'leader', 3500000], 'Isolating the leader');
     else if (name === 'loss') inject(['loss', 300000, 4000000], 'Dropping messages');
     else if (name === 'heal') {
-      var down = [];
+      var faults = [['heal'], ['loss', 0]];
       for (var i = 0; i < model.nodes; i++) {
         var s = model.stateAt(i, prism.now);
-        if (s && s.state === 3) down.push(model.procs[i].id);
+        if (s && s.state === 3) faults.push(['restart', model.procs[i].id]);
       }
-      inject(['heal'], 'Healing');
-      down.forEach(function (pid) { inject(['restart', pid], 'Healing'); });
-      inject(['loss', 0], 'Healing');
+      inject(faults, 'Healing');
     }
   }
   el.actions.forEach(function (button) {
@@ -232,11 +236,17 @@
     var model = prism.model, now = prism.now;
     if (!model.nodes) return;
     var leader = model.leaderAt(now);
-    if (leader < 0) show('leader', 'none, electing', 'warn');
-    else show('leader', model.procs[leader].name + ', term ' + model.stateAt(leader, now).term, '');
+    var leaderText = leader < 0 ? 'none, electing' : model.procs[leader].name + ', term ' + model.stateAt(leader, now).term;
+    show('leader', leaderText, leader < 0 ? 'warn' : '');
     var acked = 0, marks = model.marks;
-    for (var i = 0; i < marks.length && marks[i].t <= now; i++) if (marks[i].kind === 'ack') acked++;
+    for (var i = 0; i < marks.length && marks[i].t <= now; i++) if (marks[i].kind === 'ack' && marks[i].write) acked++;
     show('acked', P.num(acked), '');
+    // The project index's WorldLine row reports this cluster until the hunt below has a result.
+    if (!state.recording && !P.worldlineHunted) {
+      P.board('worldline', leader < 0
+        ? 'Live cluster: electing a leader'
+        : 'Live cluster: ' + P.esc(leaderText) + ', ' + P.num(acked) + ' writes acknowledged');
+    }
     if (state.violation) {
       show('safety', 'broken', 'bad');
       show('linear', 'see below', 'bad');

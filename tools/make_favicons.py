@@ -1,78 +1,69 @@
-"""Generate the portfolio favicon set (PNG + ICO + web manifest).
+"""Generate the portfolio favicon set (PNG + ICO) and the web manifest.
 
-Draws the same mark as the inline SVG favicon -- a violet rounded square with a
-white lowercase "m" -- at the sizes browsers and the web manifest expect.
+The mark is the hero's cluster in miniature: five nodes on a ring, one of them
+lit as the leader, on the night background. It is drawn at eight times the
+target size and scaled down, which is all the antialiasing it needs.
 Run from the repo root:  python tools/make_favicons.py
 """
+
 from __future__ import annotations
 
 import json
+import math
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFilter
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / "assets"
-ASSETS.mkdir(exist_ok=True)
 
-# Brand colors (match styles.css tokens).
-VIOLET = (139, 92, 246)
-VIOLET_DARK = (109, 40, 217)
-WHITE = (255, 255, 255)
+# The same values as the custom properties in styles.css.
+NIGHT = (10, 14, 36, 255)
+ICE = (199, 211, 255, 255)
+TRACE = (238, 242, 255, 255)
 
-
-def _font(size: int) -> ImageFont.FreeTypeFont:
-    """Pick a bold monospace font at the requested pixel size."""
-    candidates = [
-        "C:/Windows/Fonts/consolab.ttf",
-        "C:/Windows/Fonts/consola.ttf",
-        "C:/Windows/Fonts/arialbd.ttf",
-        "C:/Windows/Fonts/arial.ttf",
-    ]
-    for path in candidates:
-        if Path(path).exists():
-            try:
-                return ImageFont.truetype(path, size)
-            except OSError:
-                continue
-    return ImageFont.load_default()
-
-
-def _rounded_mask(size: int, radius: int) -> Image.Image:
-    """A white-on-black rounded-rect mask used to clip the tile."""
-    mask = Image.new("L", (size, size), 0)
-    d = ImageDraw.Draw(mask)
-    d.rounded_rectangle([0, 0, size - 1, size - 1], radius=radius, fill=255)
-    return mask
+SUPERSAMPLE = 8
 
 
 def make_tile(size: int) -> Image.Image:
-    """Render one square icon tile at the given size (RGBA)."""
-    radius = int(size * 0.22)
-    # Vertical gradient background (violet -> darker violet).
-    grad = Image.new("RGBA", (size, size))
-    top, bottom = VIOLET, VIOLET_DARK
-    for y in range(size):
-        t = y / max(size - 1, 1)
-        r = int(top[0] + (bottom[0] - top[0]) * t)
-        g = int(top[1] + (bottom[1] - top[1]) * t)
-        b = int(top[2] + (bottom[2] - top[2]) * t)
-        for x in range(size):
-            grad.putpixel((x, y), (r, g, b, 255))
+    """One square icon at ``size`` pixels: a rounded night tile with the ring of nodes."""
+    big = size * SUPERSAMPLE
+    tile = Image.new("RGBA", (big, big), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(tile)
+    draw.rounded_rectangle([0, 0, big - 1, big - 1], radius=int(big * 0.22), fill=NIGHT)
 
-    # Draw the "m" centered.
-    d = ImageDraw.Draw(grad)
-    font = _font(int(size * 0.62))
-    text = "m"
-    bbox = d.textbbox((0, 0), text, font=font)
-    tw, th = bbox[2] - bbox[0], bbox[3] - bbox[1]
-    d.text(((size - tw) / 2 - bbox[0], (size - th) / 2 - bbox[1]), text, font=font, fill=WHITE)
+    centre, ring = big / 2, big * 0.3
+    nodes = [
+        (centre + ring * math.cos(math.pi / 2 - i * 2 * math.pi / 5),
+         centre - ring * math.sin(math.pi / 2 - i * 2 * math.pi / 5))
+        for i in range(5)
+    ]
+    leader = 1  # n2, as in the hero's first term
+    # Small icons get thicker strokes so the ring survives the downscale.
+    line = max(1, round(big * (0.045 if size <= 32 else 0.02)))
+    for i, (x, y) in enumerate(nodes):
+        if i != leader:
+            draw.line([nodes[leader], (x, y)], fill=ICE[:3] + (110,), width=line)
 
-    # Clip to the rounded tile.
-    mask = _rounded_mask(size, radius)
-    out = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-    out.paste(grad, (0, 0), mask)
-    return out
+    glow = Image.new("RGBA", (big, big), (0, 0, 0, 0))
+    lx, ly = nodes[leader]
+    halo = big * 0.17
+    ImageDraw.Draw(glow).ellipse([lx - halo, ly - halo, lx + halo, ly + halo], fill=TRACE[:3] + (150,))
+    tile.alpha_composite(glow.filter(ImageFilter.GaussianBlur(big * 0.05)))
+
+    dot = big * (0.095 if size <= 32 else 0.075)
+    for i, (x, y) in enumerate(nodes):
+        colour = TRACE if i == leader else ICE
+        r = dot * (1.25 if i == leader else 1.0)
+        draw = ImageDraw.Draw(tile)
+        draw.ellipse([x - r, y - r, x + r, y + r], fill=colour)
+
+    # Clip the glow back to the rounded tile.
+    mask = Image.new("L", (big, big), 0)
+    ImageDraw.Draw(mask).rounded_rectangle([0, 0, big - 1, big - 1], radius=int(big * 0.22), fill=255)
+    clipped = Image.new("RGBA", (big, big), (0, 0, 0, 0))
+    clipped.paste(tile, (0, 0), mask)
+    return clipped.resize((size, size), Image.LANCZOS)
 
 
 def main() -> None:
@@ -87,28 +78,24 @@ def main() -> None:
         make_tile(size).save(ASSETS / name)
         print(f"wrote {name} ({size}px)")
 
-    # Multi-size ICO (16/32/48) for legacy browsers.
-    ico = make_tile(16)
-    ico.save(ASSETS / "favicon.ico", sizes=[(16, 16), (32, 32), (48, 48)])
+    make_tile(48).save(ASSETS / "favicon.ico", sizes=[(16, 16), (32, 32), (48, 48)])
     print("wrote favicon.ico (16/32/48)")
 
+    # Icon paths are relative to the manifest, which lives in assets/ too.
     manifest = {
-        "name": "Muath Alsawaier | Software Developer",
+        "name": "Muath Alsawaier | Backend systems and developer tooling",
         "short_name": "Muath",
-        "description": (
-            "Backend systems, API contract enforcement, and real-time "
-            "observability, shipped and tested."
-        ),
+        "description": "Nine backend and developer-tooling projects, each with a live demo.",
         "start_url": "/",
         "display": "standalone",
-        "background_color": "#020202",
-        "theme_color": "#8b5cf6",
+        "background_color": "#0a0e24",
+        "theme_color": "#0a0e24",
         "icons": [
-            {"src": "assets/favicon-192x192.png", "sizes": "192x192", "type": "image/png"},
-            {"src": "assets/favicon-512x512.png", "sizes": "512x512", "type": "image/png"},
+            {"src": "favicon-192x192.png", "sizes": "192x192", "type": "image/png"},
+            {"src": "favicon-512x512.png", "sizes": "512x512", "type": "image/png"},
         ],
     }
-    (ASSETS / "site.webmanifest").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+    (ASSETS / "site.webmanifest").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     print("wrote site.webmanifest")
 
 
