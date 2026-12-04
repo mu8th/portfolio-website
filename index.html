@@ -498,19 +498,47 @@
         </div>
         <form class="rag-form" data-rag-form>
           <label class="sr-only" for="rag-question">Question</label>
-          <input id="rag-question" type="text" maxlength="240" required data-rag-input value="How does retrieval rank passages?">
+          <input id="rag-question" type="text" maxlength="240" required autocomplete="off" data-rag-input value="How does retrieval rank passages?">
           <button type="submit" class="btn btn-run">Ask</button>
         </form>
-        <div class="rag-answer" data-rag-answer aria-live="polite"></div>
-        <ol class="rag-sources" data-rag-sources></ol>
+        <div class="error-box rag-error" data-rag-error hidden></div>
+        <div class="rag-board" data-rag-board hidden>
+          <div class="rag-terms">
+            <p class="rag-terms-head" id="rag-terms-head">What each word can add to a score</p>
+            <ul class="rag-term-list" data-rag-terms aria-labelledby="rag-terms-head"></ul>
+            <p class="field-note rag-terms-note" data-rag-terms-note>Rarer words weigh more. Select a word to see what it adds to each passage.</p>
+          </div>
+          <div class="rag-chart">
+            <canvas class="rag-sky" data-rag-sky role="img" tabindex="0" aria-label="Scores of every passage for the question"></canvas>
+            <p class="rag-caption" data-rag-caption></p>
+            <p class="rag-readout" data-rag-readout aria-live="polite"></p>
+          </div>
+        </div>
+        <div class="rag-result" data-rag-result hidden>
+          <div class="rag-reply">
+            <p class="rag-answer" data-rag-answer aria-live="polite"></p>
+            <p class="rag-meta" data-rag-meta></p>
+            <ol class="rag-sources" data-rag-sources aria-label="Cited passages"></ol>
+          </div>
+          <div class="rag-evidence" data-rag-evidence>
+            <p class="rag-code-head" data-rag-code-head></p>
+            <div class="code-view rag-code" data-rag-code tabindex="0" role="region" aria-label="Code of the selected passage"></div>
+          </div>
+          <svg class="rag-wire" data-rag-wire aria-hidden="true"></svg>
+        </div>
       </div>
       <details class="about-demo">
         <summary>About this demo</summary>
         <p>
           The demo server keeps no language model loaded, so it runs CodeRAG's offline mode:
           BM25 retrieval over each function's name, docstring and code, then an extractive
-          answer built only from sentences in the retrieved code. When the best passage scores
-          below 0.20 it refuses instead of citing weak matches. With a local model, the same
+          answer built only from sentences in the retrieved code. The chart draws every passage
+          in the index, scored for your question and ranked, and below it the same passages in
+          the order of the code. A score is the share of a perfect match: each word of the
+          question can add at most its weight, and rarer words weigh more. When the best passage
+          scores under 0.20, CodeRAG refuses instead of citing weak matches. The scores, the
+          weights, the words marked in the code and the sentences each citation points to all
+          come from the code-rag server for the question you asked. With a local model, the same
           pipeline embeds chunks with nomic-embed-text and writes the answer with an LLM.
         </p>
       </details>
