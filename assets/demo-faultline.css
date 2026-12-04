@@ -1,31 +1,186 @@
-/* FaultLine: chaos experiment chart, verdict and hypotheses.
-   Shared controls and tokens come from styles.css. */
+/* FaultLine: a chaos experiment drawn as a recording, the hypotheses read out
+   under the windows they judge, then the verdict. Shared controls and the
+   ground tokens come from styles.css; every class here starts with fl-. */
 
-.chaos-verdict { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.9rem; margin-bottom: 0.9rem; }
-.verdict-word { font-stretch: 125%; font-weight: 800; font-size: 1.5rem; letter-spacing: -0.01em; }
-.verdict-word.pass { color: var(--pass); }
-.verdict-word.fail { color: var(--fail); }
-.verdict-detail { color: var(--fg-2); font-size: 0.95rem; }
-.chaos-results { display: grid; gap: 1.25rem; margin-top: 1.25rem; }
-@media (min-width: 860px) { .chaos-results { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); } }
-.hypotheses { list-style: none; padding: 0; border-top: 1px solid var(--rule); }
-.hypotheses li {
-  display: grid; grid-template-columns: 1.3rem minmax(0, 1fr) auto; gap: 0.7rem; align-items: baseline;
-  padding: 0.6rem 0; border-bottom: 1px solid var(--rule); font-size: 0.94rem;
+.fl-controls { align-items: center; }
+/* The segmented control clips what is outside it, so its focus ring is drawn inside the button. */
+.fl-choice button:focus-visible { outline-offset: -4px; }
+.fl-run { margin-left: auto; }
+.fl-hint { margin-bottom: 1.1rem; }
+.fl-notice { margin: -0.25rem 0 1rem; max-width: 60rem; }
+
+/* ── The instrument ────────────────────────────────────────────────── */
+
+.fl-figure { margin: 0; }
+.fl-legend {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 1.15rem;
+  margin-bottom: 0.6rem; color: var(--fg-2); font-size: 0.82rem;
 }
-.hypotheses .mark { font-weight: 800; }
-.hypotheses .pass .mark { color: var(--pass); }
-.hypotheses .fail .mark { color: var(--fail); }
-.hypotheses .measured { color: var(--fg-2); font-size: 0.86rem; text-align: right; font-variant-numeric: tabular-nums; }
-.before-after { padding: 0.9rem 1rem; border-radius: var(--r-control); background: var(--tint); font-size: 0.93rem; }
-.before-after h4 { font-size: 0.86rem; color: var(--fg-2); font-weight: 520; letter-spacing: 0; line-height: 1.4; margin-bottom: 0.4rem; }
-.before-after .ba-values { font-stretch: 125%; font-weight: 760; font-size: 1.35rem; font-variant-numeric: tabular-nums; }
-.before-after .ba-values .good { color: var(--pass); }
-.before-after .ba-values .bad { color: var(--fail); }
-.before-after p { color: var(--fg-3); font-size: 0.84rem; margin-top: 0.4rem; }
-.log { margin-top: 1rem; font-size: 0.88rem; }
-.log summary { cursor: pointer; color: var(--fg-2); width: fit-content; font-weight: 560; }
-.log summary:hover { color: var(--fg); }
-.log-lines { list-style: none; padding: 0.6rem 0 0; max-height: 14rem; overflow: auto; font: 400 0.7rem/1.7 var(--mono); font-stretch: 85%; color: var(--fg-2); }
-.log-lines .err { color: var(--fail); }
-.log-lines .ok { color: var(--pass); }
+.fl-legend code { font-size: 0.9em; color: var(--fg-2); }
+.fl-key { display: inline-flex; align-items: center; gap: 0.45rem; }
+.fl-key::before { content: ''; flex: none; width: 1.2rem; height: 0; border-top: 2px solid; }
+.fl-key-orders::before { border-color: #eef2ff; border-top-width: 2.5px; }
+.fl-key-ghost::before { border-color: rgba(199, 211, 255, 0.45); }
+.fl-key-health::before { border-top: 3px dotted var(--fg-3); }
+.fl-key-limit::before { border-top: 1.5px dashed var(--warn); }
+.fl-key-fault::before { width: 0.85rem; height: 0.75rem; border-top: 2px solid var(--warn); background: var(--tint-warn); }
+.fl-key-failed::before {
+  content: '\00d7'; width: 1.2rem; height: auto; border: 0; color: var(--fail); text-align: center;
+  font-weight: 800; font-size: 1.15rem; line-height: 1;
+}
+.fl-key-down::before { border-top: 4px solid rgba(255, 70, 100, 0.6); }
+
+.fl-scope {
+  position: relative; border-radius: var(--r-control); background: var(--well);
+  box-shadow: inset 0 0 0 1px var(--rule); cursor: crosshair; touch-action: pan-y;
+}
+.fl-scope:focus-visible { outline-offset: 3px; }
+.fl-canvas { display: block; width: 100%; height: 25rem; transition: opacity 0.2s; }
+.fl-scope.is-dim .fl-canvas { opacity: 0.35; }
+
+.fl-tip {
+  position: absolute; left: 0; top: 0; z-index: 2; min-width: 9.5rem; max-width: 17.5rem;
+  padding: 0.5rem 0.7rem 0.55rem; border-radius: var(--r-control);
+  background: rgba(10, 14, 36, 0.95); box-shadow: inset 0 0 0 1px var(--rule-2);
+  pointer-events: none; font-size: 0.8rem; line-height: 1.4;
+}
+.fl-tip-value {
+  font-stretch: 125%; font-weight: 800; font-size: 1.1rem; letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums; color: var(--fg);
+}
+.fl-tip-value.is-fail { color: var(--fail); }
+.fl-tip-what { color: var(--fg-2); }
+.fl-tip-more { color: var(--fg-3); font-variant-numeric: tabular-nums; }
+
+.fl-msg {
+  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center;
+  justify-content: center; gap: 0.8rem; padding: 1.5rem; text-align: center;
+  color: var(--fg-2); font-size: 0.95rem; cursor: default;
+}
+.fl-msg p { max-width: 32rem; }
+
+/* ── One readout per window, under the window it judges ───────────── */
+
+.fl-windows { list-style: none; padding: 0; margin: 0.9rem 0 0; display: grid; gap: 0; }
+/* The rows are shared, so the three verdicts, claims and measured values each sit on one line. */
+.fl-windows.is-aligned { column-gap: 0; grid-template-rows: repeat(4, auto); }
+.fl-windows.is-aligned .fl-win {
+  display: grid; grid-row: 1 / span 4; grid-template-rows: subgrid; align-content: start;
+  padding: 0.15rem 0.9rem 0.2rem; border-left: 1px solid var(--rule);
+}
+.fl-windows.is-aligned .fl-win:nth-child(1) { grid-column: 2; padding-left: 0.6rem; }
+.fl-windows.is-aligned .fl-win:nth-child(2) { grid-column: 3; border-left-color: rgba(255, 165, 61, 0.5); }
+.fl-windows.is-aligned .fl-win:nth-child(3) { grid-column: 4; border-left-color: rgba(255, 165, 61, 0.5); }
+.fl-windows:not(.is-aligned) .fl-win { padding: 0.7rem 0; border-top: 1px solid var(--rule); }
+
+.fl-win { min-width: 0; }
+.fl-win-verdict { display: flex; align-items: center; gap: 0.4rem; font-weight: 700; font-size: 0.92rem; color: var(--fg-3); }
+.fl-win.is-pass .fl-win-verdict { color: var(--pass); }
+.fl-win.is-fail .fl-win-verdict { color: var(--fail); }
+.fl-win.is-now .fl-win-verdict { color: var(--fg); }
+.fl-win-claim { margin-top: 0.15rem; color: var(--fg-2); font-size: 0.86rem; line-height: 1.35; text-wrap: pretty; }
+.fl-win-value {
+  margin-top: 0.3rem; font-stretch: 125%; font-weight: 800; font-size: 1.6rem; line-height: 1.1;
+  letter-spacing: -0.015em; font-variant-numeric: tabular-nums;
+}
+.fl-win-value span { font-stretch: 100%; font-weight: 600; font-size: 0.86rem; letter-spacing: 0; color: var(--fg-2); }
+.fl-win.is-next .fl-win-value, .fl-win.is-done .fl-win-value { color: var(--fg-3); }
+.fl-win-detail { margin-top: 0.2rem; color: var(--fg-3); font-size: 0.8rem; line-height: 1.4; font-variant-numeric: tabular-nums; }
+.fl-windows:not(.is-aligned) .fl-win {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 1rem; align-items: baseline;
+}
+.fl-windows:not(.is-aligned) .fl-win-verdict,
+.fl-windows:not(.is-aligned) .fl-win-claim,
+.fl-windows:not(.is-aligned) .fl-win-detail { grid-column: 1; }
+.fl-windows:not(.is-aligned) .fl-win-value { grid-column: 2; grid-row: 1 / span 3; margin: 0; align-self: center; text-align: right; }
+
+/* A check or a cross, drawn, so the word beside it never depends on a font. */
+.fl-mark { position: relative; display: inline-block; flex: none; width: 0.8em; height: 0.8em; }
+.fl-mark.is-pass::before {
+  content: ''; position: absolute; left: 0.24em; top: 0.02em; width: 0.28em; height: 0.56em;
+  border: solid currentColor; border-width: 0 0.13em 0.13em 0; transform: rotate(40deg);
+}
+.fl-mark.is-fail::before, .fl-mark.is-fail::after {
+  content: ''; position: absolute; left: 0.34em; top: 0; width: 0.13em; height: 0.8em;
+  background: currentColor; transform: rotate(45deg);
+}
+.fl-mark.is-fail::after { transform: rotate(-45deg); }
+
+/* ── The verdict, and the fix measured both ways ──────────────────── */
+
+.fl-result {
+  display: grid; gap: 1.25rem 2.5rem; margin-top: 1.4rem; padding-top: 1.25rem;
+  border-top: 1px solid var(--rule);
+}
+.fl-result:has(.fl-verdict:empty):has(.fl-fix:empty) { display: none; }
+@media (min-width: 960px) {
+  .fl-result { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); }
+  .fl-fix:not(:empty) { padding-left: 2.5rem; border-left: 1px solid var(--rule); }
+}
+.fl-verdict { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0.6rem 1.4rem; }
+.fl-verdict-word {
+  flex: none; font-stretch: 125%; font-weight: 800; font-size: clamp(2.1rem, 3.6vw, 2.9rem);
+  line-height: 1; letter-spacing: -0.02em;
+}
+.fl-verdict-word.is-pass { color: var(--pass); }
+.fl-verdict-word.is-fail { color: var(--fail); }
+.fl-verdict-text { flex: 1 1 18rem; min-width: 0; padding-top: 0.2rem; }
+.fl-verdict-line { font-size: 1.06rem; line-height: 1.45; font-variant-numeric: tabular-nums; max-width: 44rem; }
+.fl-verdict-meta { margin-top: 0.35rem; color: var(--fg-3); font-size: 0.86rem; }
+.fl-verdict-wait { color: var(--fg-3); font-size: 0.95rem; }
+
+.fl-fix-title { color: var(--fg-2); font-size: 0.88rem; font-weight: 600; }
+.fl-fix-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin-top: 0.55rem; }
+.fl-fix-cell dt { color: var(--fg-3); font-size: 0.82rem; }
+.fl-fix-value {
+  margin-top: 0.1rem; font-stretch: 125%; font-weight: 800; font-size: 1.45rem; line-height: 1.15;
+  letter-spacing: -0.015em; font-variant-numeric: tabular-nums;
+}
+.fl-fix-value span { font-stretch: 100%; font-weight: 600; font-size: 0.86rem; letter-spacing: 0; color: var(--fg-2); }
+.fl-fix-cell.is-pass .fl-fix-value { color: var(--pass); }
+.fl-fix-cell.is-fail .fl-fix-value { color: var(--fail); }
+.fl-fix-when { display: flex; align-items: baseline; gap: 0.35rem; color: var(--fg-3); font-size: 0.8rem; }
+.fl-fix-when.is-pass .fl-mark { color: var(--pass); }
+.fl-fix-when.is-fail .fl-mark { color: var(--fail); }
+.fl-fix-note { margin-top: 0.6rem; color: var(--fg-3); font-size: 0.82rem; }
+.fl-fix .link-btn { margin-top: 0.35rem; font-size: 0.86rem; }
+.fl-fix-none { color: var(--fg-2); font-size: 0.9rem; max-width: 34rem; }
+.fl-fix-none b { color: var(--fg); }
+
+/* ── The engine's own log ─────────────────────────────────────────── */
+
+.fl-log { margin-top: 1.25rem; font-size: 0.88rem; }
+.fl-log summary { cursor: pointer; width: fit-content; color: var(--fg-2); font-weight: 560; }
+.fl-log summary:hover { color: var(--fg); }
+.fl-log-lines {
+  list-style: none; margin: 0.6rem 0 0; padding: 0.5rem 0.75rem; max-height: 15rem; overflow: auto;
+  border-radius: var(--r-control); background: var(--well); box-shadow: inset 0 0 0 1px var(--rule);
+  font: 400 0.7rem/1.75 var(--mono); font-stretch: 85%; color: var(--fg-2);
+}
+.fl-log-lines li { display: grid; grid-template-columns: 4.3rem 5.2rem minmax(0, 1fr); gap: 0.75rem; }
+.fl-log-t { color: var(--fg-3); text-align: right; font-variant-numeric: tabular-nums; }
+.fl-log-phase { color: var(--fg-3); }
+.fl-log-msg { overflow-wrap: anywhere; }
+.fl-log-lines .is-fail, .fl-log-lines .is-fail .fl-log-phase { color: var(--fail); }
+.fl-log-lines .is-pass, .fl-log-lines .is-pass .fl-log-phase { color: var(--pass); }
+
+/* ── Narrow screens ───────────────────────────────────────────────── */
+
+@media (max-width: 759px) {
+  .fl-run { margin-left: 0; }
+}
+@media (max-width: 559px) {
+  .fl-controls { align-items: stretch; }
+  .fl-choice { display: flex; width: 100%; }
+  .fl-choice button { flex: 1 1 0; padding: 0.35rem 0.3rem; font-size: 0.84rem; }
+  .fl-run { width: 100%; }
+  .fl-canvas { height: 19rem; }
+  .fl-legend { gap: 0.3rem 0.9rem; font-size: 0.78rem; }
+  .fl-win-value { font-size: 1.35rem; }
+  .fl-log-lines li { grid-template-columns: 4.4rem minmax(0, 1fr); column-gap: 0.6rem; }
+  .fl-log-phase { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fl-canvas { transition: none; }
+}
