@@ -186,6 +186,24 @@ def contract_edited(body: SpecInput) -> dict:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
+@app.post("/api/contract/edit", dependencies=[Depends(limit("contract", 40, 60))])
+def contract_live_edit(body: SpecInput) -> dict:
+    """Diff the demo editor's text against the bundled v1.2.0.
+
+    Text that is not a readable spec is an ordinary state while someone types,
+    so it is answered with ``{"status": "INVALID", "error", "line"}`` and a 200
+    instead of the 422 of ``POST /api/contract``, which browsers log as a
+    failed request on every pause. A readable edit also says whether it can be
+    the contract a response is validated against (``validation``).
+    """
+    try:
+        result = contract_diff.diff_specs(body.spec).to_dict()
+    except ValueError as exc:
+        return {"status": "INVALID", "error": str(exc), "line": getattr(exc, "line", None),
+                "changes": [], "breaking_count": 0, "non_breaking_count": 0}
+    return {**result, "validation": contract_validate.as_contract(body.spec)}
+
+
 @app.post("/api/contract/validate", dependencies=[Depends(limit("contract", 40, 60))])
 def contract_validate_body(body: ValidateInput) -> dict:
     """Validate a response body against the contract with the tester's engine."""
