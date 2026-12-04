@@ -65,6 +65,7 @@ def test_hunt_shrink_and_replay_a_planted_bug(client):
 
 
 def test_bad_input_is_a_422_with_a_reason(client):
-    response = client.post("/api/worldline/explore", json={"scenario": "no-such", "seed_start": 0, "count": 5})
+    body = {"scenario": "no-such", "seed_start": 0, "count": 5}
+    response = client.post("/api/worldline/explore", json=body)
     assert response.status_code == 422
     assert "no-such" in response.json()["detail"]

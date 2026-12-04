@@ -150,7 +150,7 @@ async def call(command: str, body: dict[str, Any]) -> dict[str, Any]:
     except BrokenProcessPool as exc:
         _discard_pool(pool)
         raise RuntimeError("The simulation worker stopped. Try again.") from exc
-    except asyncio.TimeoutError as exc:
+    except TimeoutError as exc:
         raise RuntimeError("The simulation took too long to answer. Try again.") from exc
     except Exception as exc:  # the worker raised: WorldLine missing or broken
         logger.exception("worldline %s failed in the worker", command)

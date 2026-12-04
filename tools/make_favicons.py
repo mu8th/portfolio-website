@@ -48,7 +48,8 @@ def make_tile(size: int) -> Image.Image:
     glow = Image.new("RGBA", (big, big), (0, 0, 0, 0))
     lx, ly = nodes[leader]
     halo = big * 0.17
-    ImageDraw.Draw(glow).ellipse([lx - halo, ly - halo, lx + halo, ly + halo], fill=TRACE[:3] + (150,))
+    halo_box = [lx - halo, ly - halo, lx + halo, ly + halo]
+    ImageDraw.Draw(glow).ellipse(halo_box, fill=TRACE[:3] + (150,))
     tile.alpha_composite(glow.filter(ImageFilter.GaussianBlur(big * 0.05)))
 
     dot = big * (0.095 if size <= 32 else 0.075)
@@ -60,7 +61,8 @@ def make_tile(size: int) -> Image.Image:
 
     # Clip the glow back to the rounded tile.
     mask = Image.new("L", (big, big), 0)
-    ImageDraw.Draw(mask).rounded_rectangle([0, 0, big - 1, big - 1], radius=int(big * 0.22), fill=255)
+    corner = int(big * 0.22)
+    ImageDraw.Draw(mask).rounded_rectangle([0, 0, big - 1, big - 1], radius=corner, fill=255)
     clipped = Image.new("RGBA", (big, big), (0, 0, 0, 0))
     clipped.paste(tile, (0, 0), mask)
     return clipped.resize((size, size), Image.LANCZOS)
@@ -95,7 +97,8 @@ def main() -> None:
             {"src": "favicon-512x512.png", "sizes": "512x512", "type": "image/png"},
         ],
     }
-    (ASSETS / "site.webmanifest").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    text = json.dumps(manifest, indent=2) + "\n"
+    (ASSETS / "site.webmanifest").write_text(text, encoding="utf-8", newline="\n")
     print("wrote site.webmanifest")
 
 
