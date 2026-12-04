@@ -1,30 +1,137 @@
-/* CodeRAG: question, cited answer and sources.
+/* CodeRAG: every passage's score for the question, the words that scored it,
+   and the cited answer wired to the code it was read from.
    Shared controls and tokens come from styles.css. */
 
 .rag-presets { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.8rem; }
-.rag-form { display: flex; gap: 0.5rem; margin-bottom: 1.1rem; }
+.rag-form { display: flex; gap: 0.5rem; }
 .rag-form input {
   flex: 1; min-width: 0; min-height: 2.75rem; padding: 0.4rem 0.85rem;
   border: 1.5px solid var(--rule-2); border-radius: var(--r-control); background: var(--well);
 }
 .rag-form input:focus { border-color: var(--fg); outline: none; }
-.rag-answer { padding: 1rem 1.1rem; border-radius: var(--r-control); background: var(--tint); line-height: 1.7; font-size: 1.02rem; }
-.rag-answer.refused { box-shadow: inset 3px 0 0 var(--warn); background: var(--tint-warn); }
-.rag-answer .cite {
-  display: inline-block; min-width: 1.5rem; margin: 0 0.12rem; padding: 0 0.3rem;
-  border: 1.5px solid var(--rule-2); border-radius: 3px; background: transparent;
-  color: var(--fg); font-size: 0.74rem; font-weight: 700; line-height: 1.5; text-align: center;
-  font-variant-numeric: tabular-nums; vertical-align: 0.1em;
+.rag-error { margin-top: 1.1rem; }
+
+/* ── The board: the question's words beside every passage's score ───── */
+
+.rag-board { display: grid; gap: 1.1rem 2rem; margin-top: 1.5rem; }
+@media (min-width: 900px) { .rag-board { grid-template-columns: 16rem minmax(0, 1fr); } }
+.rag-terms-head { color: var(--fg-2); font-size: 0.84rem; line-height: 1.4; margin-bottom: 0.45rem; }
+.rag-term-list { list-style: none; padding: 0; display: grid; gap: 0.1rem; }
+@media (min-width: 560px) and (max-width: 899px) { .rag-term-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.1rem 1rem; } }
+/* A long question scrolls its words; the padding leaves room for the focus ring inside the scroll box. */
+@media (min-width: 900px) { .rag-term-list { max-height: 14rem; overflow-y: auto; margin: -6px; padding: 6px; } }
+.rag-term {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.35rem 0.8rem; align-items: baseline;
+  width: 100%; padding: 0.4rem 0.5rem 0.5rem; border: 0; border-radius: var(--r-control);
+  background: transparent; color: var(--fg); text-align: left; line-height: 1.25;
 }
-.rag-answer .cite:hover { background: var(--fg); color: var(--bg); border-color: var(--fg); }
-.rag-meta { display: block; margin-top: 0.6rem; color: var(--fg-3); font-size: 0.84rem; }
-.rag-sources { list-style: none; padding: 0; margin-top: 0.9rem; display: grid; gap: 0.4rem; }
-.rag-source { border-radius: var(--r-control); box-shadow: inset 0 0 0 1px var(--rule); }
-.rag-source summary { display: grid; grid-template-columns: auto minmax(0, 1fr) 5rem; gap: 0.7rem; align-items: center; padding: 0.6rem 0.8rem; cursor: pointer; list-style: none; }
-.rag-source summary::-webkit-details-marker { display: none; }
-.rag-source .rank { font-weight: 800; font-size: 0.84rem; font-variant-numeric: tabular-nums; }
-.rag-source .where { font: 400 0.74rem var(--mono); font-stretch: 85%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rag-source .score { display: grid; gap: 0.2rem; font-size: 0.8rem; color: var(--fg-2); text-align: right; font-variant-numeric: tabular-nums; }
-.rag-source .score i { display: block; height: 3px; border-radius: 2px; background: var(--fg); margin-left: auto; }
-.rag-source pre { margin: 0 0.8rem 0.8rem; padding: 0.7rem 0.8rem; max-height: 18rem; overflow: auto; border-radius: 3px; background: var(--well); font: 400 0.74rem/1.6 var(--mono); font-stretch: 85%; }
-.rag-source.flash { box-shadow: inset 0 0 0 2px var(--fg); }
+.rag-term:hover { background: var(--tint); }
+.rag-term[aria-pressed="true"] { background: var(--tint); box-shadow: inset 2px 0 0 var(--fg); }
+.rag-term-word { min-width: 0; font-weight: 680; overflow-wrap: anywhere; }
+.rag-term-in { margin-left: 0.2rem; color: var(--fg-3); font-size: 0.8rem; font-weight: 450; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rag-term-weight { font-weight: 720; font-variant-numeric: tabular-nums; }
+.rag-term-meter { grid-column: 1 / -1; position: relative; height: 3px; background: var(--rule); }
+.rag-term-meter i { position: absolute; inset: 0 auto 0 0; background: #eef2ff; }
+/* A word the code never uses still holds its weight, but adds nothing: an empty meter. */
+.rag-term.is-absent .rag-term-word, .rag-term.is-absent .rag-term-weight { color: var(--fg-2); font-weight: 560; }
+.rag-term.is-absent .rag-term-meter { background: transparent; }
+.rag-term.is-absent .rag-term-meter i { background: transparent; box-shadow: inset 0 0 0 1px var(--fg-3); }
+.rag-terms-note { margin-top: 0.55rem; }
+.rag-term-none { color: var(--fg-2); font-size: 0.9rem; }
+
+.rag-chart { min-width: 0; }
+.rag-sky { display: block; width: 100%; height: 14rem; cursor: crosshair; }
+@media (max-width: 639px) { .rag-sky { height: 11.5rem; } }
+/* With the codebase strip under the bars (whenever the canvas is wide enough for it). */
+.rag-sky.has-map { height: 16.5rem; }
+.rag-caption { margin-top: 0.6rem; font-size: 0.95rem; line-height: 1.5; max-width: 54rem; }
+.rag-caption b { font-weight: 700; font-variant-numeric: tabular-nums; }
+/* Three lines reserved, so reading out a bar or a word never moves what is below. */
+.rag-readout { margin-top: 0.3rem; min-height: 4.35em; color: var(--fg-2); font-size: 0.86rem; line-height: 1.45; font-variant-numeric: tabular-nums; }
+.rag-readout b { color: var(--fg); font-weight: 680; }
+.rag-readout code { font-size: 0.8rem; color: var(--fg); }
+
+/* ── The answer and its evidence ────────────────────────────────────── */
+
+.rag-result { position: relative; display: grid; gap: 1.4rem 3rem; margin-top: 0.9rem; padding-top: 1.4rem; border-top: 1px solid var(--rule); }
+@media (min-width: 900px) {
+  /* The code gets the wider column, so most docstring lines fit without wrapping. */
+  .rag-result { grid-template-columns: minmax(0, 0.84fr) minmax(0, 1.16fr); }
+  .rag-result.is-refused { grid-template-columns: minmax(0, 1fr); }
+}
+/* A slow answer dims what is on screen; a quick one never flickers it. */
+.rag-result[aria-busy="true"], .rag-board[aria-busy="true"] { opacity: 0.55; transition: opacity 0.2s 0.15s; }
+.rag-reply { min-width: 0; }
+/* The framing the server wrote is secondary; the sentences copied from code are the answer. */
+.rag-answer { font-size: 1.06rem; line-height: 1.75; max-width: 42rem; color: var(--fg-2); }
+.rag-answer code { font-size: 0.8em; color: var(--fg); }
+.rag-answer.is-refused { padding-left: 0.95rem; box-shadow: inset 3px 0 0 var(--warn); color: var(--fg); }
+.rag-verdict { display: block; margin-bottom: 0.2rem; color: var(--warn); font-stretch: 125%; font-weight: 800; font-size: 1.3rem; letter-spacing: -0.01em; }
+.rag-said { color: var(--fg); border-radius: 2px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.rag-said.is-on { background: rgba(238, 242, 255, 0.12); color: var(--fg); }
+.rag-cite {
+  display: inline-grid; place-items: center; min-width: 1.45rem; height: 1.35rem; margin: 0 0.1rem; padding: 0 0.28rem;
+  border: 1.5px solid var(--rule-2); border-radius: var(--r-control); background: transparent;
+  color: var(--fg); font-size: 0.74rem; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums;
+  vertical-align: 0.12em;
+}
+.rag-cite:hover { border-color: var(--fg); }
+.rag-cite.is-on { background: #eef2ff; border-color: #eef2ff; color: var(--night); }
+.rag-nowrap { white-space: nowrap; }
+.rag-meta { margin-top: 0.8rem; color: var(--fg-3); font-size: 0.86rem; line-height: 1.5; font-variant-numeric: tabular-nums; max-width: 42rem; }
+
+.rag-sources { list-style: none; padding: 0; display: grid; gap: 0.1rem; margin-top: 1.1rem; padding-top: 0.9rem; border-top: 1px solid var(--rule); }
+.rag-src {
+  display: grid; grid-template-columns: 1.45rem minmax(0, auto) minmax(0, 1fr) auto; gap: 0.2rem 0.75rem; align-items: baseline;
+  width: 100%; padding: 0.4rem 0.5rem; border: 0; border-radius: var(--r-control);
+  background: transparent; color: var(--fg-2); text-align: left; line-height: 1.35;
+}
+.rag-src:hover { background: var(--tint); color: var(--fg); }
+.rag-src[aria-pressed="true"] { background: var(--tint); color: var(--fg); box-shadow: inset 2px 0 0 var(--fg); }
+.rag-src-n {
+  display: grid; place-items: center; height: 1.35rem; align-self: center; border: 1.5px solid var(--rule-2); border-radius: var(--r-control);
+  font-size: 0.74rem; font-weight: 700; color: var(--fg); font-variant-numeric: tabular-nums;
+}
+.rag-src[aria-pressed="true"] .rag-src-n { background: #eef2ff; border-color: #eef2ff; color: var(--night); }
+.rag-src-what { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg); font-size: 0.92rem; font-weight: 600; }
+.rag-src-what code { font-size: 0.82rem; font-weight: 600; }
+.rag-src-where { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.8rem; color: var(--fg-3); font-variant-numeric: tabular-nums; }
+.rag-src-where code { font-size: 0.74rem; }
+.rag-src-score { font-weight: 700; font-size: 0.92rem; font-variant-numeric: tabular-nums; color: var(--fg); }
+@media (max-width: 479px) {
+  .rag-src { grid-template-columns: 1.45rem minmax(0, 1fr) auto; }
+  .rag-src-where { grid-column: 2 / -1; grid-row: 2; }
+}
+
+.rag-evidence { min-width: 0; }
+.rag-code-head { color: var(--fg-2); font-size: 0.86rem; line-height: 1.5; margin-bottom: 0.5rem; }
+.rag-code-head b { color: var(--fg); font-weight: 680; }
+.rag-code-head code { font-size: 0.78rem; color: var(--fg); }
+.rag-code { max-height: 22rem; scroll-padding: 2rem 0; }
+/* Long lines wrap instead of scrolling sideways, so a quoted sentence is
+   never cut off at the edge. A wrapped line hangs two columns deeper than its
+   own indentation (--ind, set per line), so it still reads as one line. */
+.rag-code .code-line { white-space: pre-wrap; }
+.rag-code .code-line .tx {
+  overflow-wrap: anywhere;
+  padding-left: calc(var(--ind, 0ch) + 2ch); text-indent: calc(-1 * (var(--ind, 0ch) + 2ch));
+}
+/* A module passage is its top-level statements joined together, not consecutive lines: no line numbers. */
+.rag-code.is-module .code-line { grid-template-columns: 0.9rem minmax(0, 1fr); }
+@media (max-width: 639px) {
+  .rag-code .code-line { grid-template-columns: 2.4rem minmax(0, 1fr); }
+  .rag-code .code-line .ln { padding-right: 0.6rem; }
+}
+.rag-code .tx { color: var(--fg-2); }
+.rag-code .code-line.is-hl .tx { color: var(--fg); }
+.rag-hit { color: var(--fg); font-weight: 700; text-decoration: underline 1.5px; text-decoration-color: rgba(238, 242, 255, 0.55); text-underline-offset: 0.22em; }
+.rag-hit.is-dim { color: inherit; font-weight: inherit; text-decoration: none; }
+.rag-q.is-on { background: rgba(238, 242, 255, 0.14); color: var(--fg); border-radius: 1px; }
+
+/* The line from a citation to the code it points at (side by side only). */
+.rag-result .rag-wire { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.rag-wire path { fill: none; stroke: #eef2ff; stroke-width: 1.25; stroke-opacity: 0.75; }
+.rag-wire .rag-wire-bracket { stroke-width: 1.5; stroke-opacity: 0.9; }
+.rag-wire circle { fill: #eef2ff; }
+
+@media (prefers-reduced-motion: reduce) { .rag-result[aria-busy="true"], .rag-board[aria-busy="true"] { transition: none; } }
