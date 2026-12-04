@@ -654,29 +654,74 @@
           <a href="https://github.com/mu8th/portfolio-website/blob/main/backend/services/profiling.py" target="_blank" rel="noopener">Code behind this demo</a>
         </div>
       </header>
-      <div class="demo" data-demo="profile">
+      <div class="demo prof" data-demo="profile">
         <div class="demo-bar">
           <p class="demo-question">An order report is slow. Which function should you fix first, and did the fix work?</p>
           <span class="status" data-status role="status">Loading…</span>
         </div>
-        <div class="profile-summary" data-profile-summary></div>
-        <div class="profile-bars" data-profile-bars role="group" aria-label="Wall time per function"></div>
-        <div class="profile-key">
-          <span class="key key-cpu">CPU time</span>
-          <span class="key key-wait">Waiting (I/O)</span>
+        <div class="prof-head" data-prof-head hidden>
+          <div class="prof-figures">
+            <p class="prof-figure"><span class="prof-figure-num" data-prof-total></span><span class="prof-figure-label" data-prof-total-label>per report</span></p>
+            <p class="prof-figure" data-prof-gain hidden><span class="prof-figure-num" data-prof-speedup></span><span class="prof-figure-label" data-prof-speedup-label>faster than run 1</span></p>
+          </div>
+          <div class="prof-scale">
+            <span class="prof-scale-label" id="prof-scale-label">Bar length</span>
+            <div class="segmented" role="radiogroup" aria-labelledby="prof-scale-label" aria-describedby="prof-axis-note" data-prof-scale>
+              <button type="button" role="radio" aria-checked="true" data-scale="time">Time</button>
+              <button type="button" role="radio" aria-checked="false" data-scale="share" tabindex="-1">Share of run</button>
+            </div>
+            <span class="prof-axis-note" id="prof-axis-note" data-prof-axis-note>One linear scale for all runs</span>
+          </div>
+          <p class="prof-check" data-prof-check></p>
         </div>
-        <div class="profile-next" data-profile-next></div>
-        <ol class="profile-history" data-profile-history></ol>
+        <figure class="prof-ladder" data-prof-ladder>
+          <canvas class="prof-canvas" data-prof-canvas role="img" aria-label="No runs measured yet."></canvas>
+          <div class="prof-axis" aria-hidden="true" data-prof-axis hidden>
+            <span class="prof-axis-head">Run</span>
+            <span class="prof-axis-track" data-prof-track></span>
+            <span class="prof-axis-total">Report</span>
+          </div>
+          <div class="prof-runs" role="radiogroup" aria-label="Runs of the report. Choose one to read its profile below the chart." data-prof-runs></div>
+          <div class="prof-empty" data-prof-empty><p>Profiling the report on the server…</p></div>
+        </figure>
+        <div class="prof-legend" data-prof-legend hidden>
+          <span class="prof-key prof-key-cpu">CPU time</span>
+          <span class="prof-key prof-key-wait">Waiting: wall minus CPU time</span>
+          <span class="prof-key prof-key-open" data-prof-key-open hidden>Too short to split on this server's CPU clock</span>
+          <span class="prof-key prof-key-link" data-prof-key-link hidden>Each function's end, joined run to run</span>
+          <span class="prof-key prof-key-wedge" data-prof-key-wedge hidden>The fixed function, before and after</span>
+        </div>
+        <div class="prof-lower">
+          <div class="prof-next" data-prof-next aria-live="polite"></div>
+          <section class="prof-readout" aria-labelledby="prof-readout-title" data-prof-readout hidden>
+            <h4 class="prof-readout-title" id="prof-readout-title" data-prof-readout-title>What @profile recorded</h4>
+            <div class="prof-table-wrap" tabindex="0" role="region" aria-labelledby="prof-readout-title">
+              <table class="prof-table" data-prof-table></table>
+            </div>
+            <p class="prof-note" data-prof-note></p>
+          </section>
+        </div>
       </div>
       <details class="about-demo">
         <summary>About this demo</summary>
         <p>
-          The report loads 1,000 orders, counts VIP customers and totals revenue for each day
-          of the year. Each step has a classic slowdown and its fix: N+1 queries versus one
-          JOIN, list versus set membership, and a scan per day versus one pass. SQLite runs in
-          the same process, so each query also sleeps 0.1 ms to model a database round trip;
-          that is why N+1 shows up as waiting, not CPU. Numbers are measured on this server
-          for each run.
+          The report loads 1,000 orders, counts VIP customers and totals each day's revenue.
+          Each of its three functions has a classic slowdown and a fix: N+1 queries against one
+          JOIN, a list against a set for membership tests, and a scan per day against one pass.
+          Every run wraps them in the project's <code>@profile</code> decorator and calls each
+          twice; a second pass with tracemalloc measures memory. SQLite runs in the same
+          process, so each query also asks for a 0.1 ms sleep to stand in for a database round
+          trip, which is why N+1 shows up as waiting rather than CPU; the page divides the
+          measured waiting by the queries to show what each one really cost. Each bar is one run, its
+          functions in the order they were called, and a new bar grows in the time the report
+          took on the server. On a wide screen, lines join where each function ends from one
+          run to the next, so the time a fix removed is the wedge between two bars; Share of
+          run scales every bar to its own length to show where a fast run's time goes. Every
+          run hashes all the report computed, so "same output" is checked rather than claimed.
+          The decorator reads the whole process's CPU clock, so the server also times each call
+          on its own thread and measures again when another request overlapped it. A fix set
+          measured in the last minute is reused, and the status says how old that measurement
+          is.
         </p>
       </details>
       <ul class="tags"><li>Python</li><li>Profiling</li><li>tracemalloc</li><li>SQLite</li><li>FastAPI</li></ul>
