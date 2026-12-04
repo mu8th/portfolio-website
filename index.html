@@ -730,7 +730,7 @@
     <!-- CNC workflow: three projects in sequence -->
     <div class="suite-intro">
       <h3>CNC workflow</h3>
-      <p>Three Python projects that form one pipeline: inspect a program, turn a drawing into a program, then shorten the route between cuts.</p>
+      <p>Three Python projects that form one pipeline: inspect a program, turn a drawing into a program, then shorten the route between cuts. Each demo draws its result on the same machine table in 3D, with X and Y on the table and Z up, so plunges, retracts and travel at safe height are visible.</p>
     </div>
 
     <article class="project is-step" id="project-gcode-visualizer" data-project="visualizer">
@@ -757,28 +757,40 @@
               <option value="real">Real job (tool change, G28)</option>
             </select>
           </label>
-          <span class="cnc-legend"><span class="key key-cut">Cut</span><span class="key key-rapid">Rapid</span><span class="key key-drill">Hole</span></span>
+          <span class="cnc-legend"><span class="key cnc-key-cut">Cut</span><span class="key cnc-key-rapid">Rapid</span><span class="key cnc-key-hole">Drilled hole</span><span class="key cnc-key-tool">Tool</span></span>
         </div>
-        <div class="cnc-grid">
-          <div class="cnc-left">
-            <div class="stage"><svg viewBox="0 0 640 380" role="img" aria-label="XY toolpath" data-plot></svg></div>
+        <div class="cnc-bench">
+          <div class="cnc-main">
+            <div class="cnc-view" data-view>
+              <canvas class="cnc-canvas" tabindex="0" role="img" aria-label="Toolpath in 3D, loading" aria-describedby="cnc-v-turn" data-canvas></canvas>
+              <div class="cnc-labels" aria-hidden="true" data-labels></div>
+              <div class="cnc-hud" data-hud></div>
+              <p class="cnc-view-msg" aria-live="polite" data-view-msg></p>
+              <div class="cnc-view-foot">
+                <span class="cnc-turn" id="cnc-v-turn" data-turn>Drag or use the arrow keys to turn the view.</span>
+                <button type="button" class="cnc-view-btn" data-view-toggle>Top view</button>
+              </div>
+            </div>
             <div class="scrubber">
               <button type="button" class="icon-btn" data-play aria-label="Play the toolpath">Play</button>
               <label class="sr-only" for="cnc-v-move">Move</label>
-              <input id="cnc-v-move" type="range" min="0" max="0" value="0" data-move>
-              <output for="cnc-v-move" data-move-label>Move 0</output>
+              <input id="cnc-v-move" type="range" min="0" max="0" value="0" step="1" data-move>
+              <output for="cnc-v-move" aria-live="off" data-move-label></output>
             </div>
           </div>
-          <div class="cnc-right">
-            <label class="field-label" for="cnc-v-code">G-code (edit to redraw)</label>
-            <div class="editor">
+          <div class="cnc-side">
+            <label class="field-label" for="cnc-v-code">G-code (edit to redraw, select a line to go to it)</label>
+            <div class="editor cnc-editor">
               <div class="gutter" aria-hidden="true" data-gutter></div>
-              <textarea id="cnc-v-code" spellcheck="false" data-code></textarea>
+              <div class="cnc-code">
+                <div class="cnc-line-mark" aria-hidden="true" data-line-mark hidden></div>
+                <textarea id="cnc-v-code" spellcheck="false" data-code></textarea>
+              </div>
             </div>
           </div>
         </div>
         <dl class="stats" data-stats></dl>
-        <ul class="notes" data-notes></ul>
+        <ul class="cnc-notes" data-notes></ul>
         <div class="row-actions">
           <button type="button" class="link-btn" data-download="svg">Download Matplotlib plot</button>
           <button type="button" class="link-btn" data-download="gcode">Download G-code</button>
@@ -787,14 +799,20 @@
       <details class="about-demo">
         <summary>About this demo</summary>
         <p>
-          Supports G0/G1, XY arcs with I/J or R, G20/G21, G90/G91 and drilling cycles (G81–G89,
-          drawn as holes). Codes that do not change the XY path, such as tool changes and
-          spindle commands, are listed as notes; codes the preview cannot model, such as G28 and
-          cutter compensation, are listed as warnings. Distances include Z moves; the plot shows
-          XY. This previews geometry; it does not verify a program for a machine.
+          Supports G0/G1, XY arcs with I/J or R (helical when Z changes), G20/G21, G90/G91 and
+          drilling cycles G81–G89 with G98/G99: each hole is a rapid to the R plane, a feed to
+          depth and a rapid out. The parser returns every move with its X, Y and Z, so the view
+          shows plunges, retracts and travel at safe height, with Z drawn to the same scale as X
+          and Y; it assumes the tool starts at X0 Y0 Z0. Play keeps the parser's clock, feed
+          moves at their programmed F and rapids at 5,000 mm/min, the same model behind the
+          cycle time, sped up so the whole program takes 3 to 10 seconds; a program with no
+          feed rate plays at an even speed. Codes that cannot change the path, such as tool
+          changes and spindle commands, are listed as notes; codes the preview cannot model,
+          such as G28 and cutter compensation, are listed as warnings. This previews geometry;
+          it does not verify a program for a machine.
         </p>
       </details>
-      <ul class="tags"><li>Python</li><li>G-code parsing</li><li>Matplotlib</li></ul>
+      <ul class="tags"><li>Python</li><li>G-code parsing</li><li>Matplotlib</li><li>WebGL</li></ul>
     </article>
 
     <article class="project is-step" id="project-dxf-converter" data-project="converter">
@@ -824,18 +842,32 @@
           <label class="field-label inline" for="cnc-d-depth">Depth (mm)<input id="cnc-d-depth" type="number" min="0.1" max="20" step="0.1" value="1" data-depth></label>
           <label class="field-label inline" for="cnc-d-safe">Safe Z (mm)<input id="cnc-d-safe" type="number" min="1" max="50" step="1" value="5" data-safe></label>
           <label class="field-label inline file" for="cnc-d-file">Your DXF<input id="cnc-d-file" type="file" accept=".dxf" data-file></label>
+          <span class="cnc-legend"><span class="key cnc-key-cut">Cut</span><span class="key cnc-key-rapid">Rapid</span></span>
         </div>
-        <div class="cnc-grid">
-          <div class="cnc-left">
-            <div class="stage"><svg viewBox="0 0 640 380" role="img" aria-label="Drawing contours and travel" data-plot></svg></div>
-            <p class="field-note">Hover or tap a contour to highlight its G-code.</p>
+        <div class="cnc-bench">
+          <div class="cnc-main">
+            <div class="cnc-view" data-view>
+              <canvas class="cnc-canvas" tabindex="0" role="img" aria-label="Drawing and toolpath in 3D, loading" aria-describedby="cnc-d-turn" data-canvas></canvas>
+              <div class="cnc-labels" aria-hidden="true" data-labels></div>
+              <div class="cnc-hud" data-hud></div>
+              <p class="cnc-view-msg" aria-live="polite" data-view-msg></p>
+              <div class="cnc-view-foot">
+                <span class="cnc-turn" id="cnc-d-turn" data-turn>Drag or use the arrow keys to turn the view. Point at a contour to find its G-code.</span>
+                <button type="button" class="cnc-view-btn" data-view-toggle>Top view</button>
+              </div>
+            </div>
+            <div class="cnc-contours" role="group" aria-labelledby="cnc-d-contours-label" data-contours-row hidden>
+              <span class="cnc-contours-label" id="cnc-d-contours-label">Contours</span>
+              <span class="cnc-contours-list" data-contours></span>
+            </div>
           </div>
-          <div class="cnc-right">
-            <p class="field-label">Generated G-code</p>
-            <div class="code-view tall" data-gcode tabindex="0" aria-label="Generated G-code"></div>
+          <div class="cnc-side">
+            <p class="field-label" id="cnc-d-code-label">Generated G-code</p>
+            <div class="code-view tall cnc-gcode" data-gcode tabindex="0" aria-labelledby="cnc-d-code-label"></div>
           </div>
         </div>
         <dl class="stats" data-stats></dl>
+        <p class="cnc-proof" data-proof></p>
         <div class="row-actions">
           <button type="button" class="link-btn" data-download="dxf">Download sample DXF</button>
           <button type="button" class="link-btn" data-download="gcode">Download G-code</button>
@@ -847,12 +879,15 @@
         <p>
           Accepts LINE, LWPOLYLINE (including bulges), ARC and CIRCLE on the XY plane in
           millimetre or unitless drawings, up to 100 entities and 500 KB. Curves are cut as
-          chords of at most 2°. Cycle time assumes the programmed feed and 5,000 mm/min
-          rapids. The program has no tool changes or cutter compensation; check tooling and
-          controller setup before machining.
+          chords of at most 2°. The view is not drawn from the DXF: the generated G-code is
+          parsed by the visualizer's parser, and that toolpath is checked against the drawing
+          vertex by vertex, so each contour sits at its real cutting depth and the rapids at
+          the real safe height. Cycle time assumes the programmed feed and 5,000 mm/min rapids.
+          The program has no tool changes or cutter compensation; check tooling and controller
+          setup before machining.
         </p>
       </details>
-      <ul class="tags"><li>Python</li><li>ezdxf</li><li>Geometry</li></ul>
+      <ul class="tags"><li>Python</li><li>ezdxf</li><li>Geometry</li><li>WebGL</li></ul>
     </article>
 
     <article class="project is-step" id="project-gcode-optimizer" data-project="optimizer">
@@ -881,13 +916,26 @@
           </label>
           <button type="button" class="btn" data-shuffle>New random layout</button>
           <div class="segmented" role="radiogroup" aria-label="Algorithm" data-algorithms></div>
+          <span class="cnc-legend"><span class="key cnc-key-travel">Rapid travel across the table</span><span class="key cnc-key-rapid">Retract to safe height</span><span class="key cnc-key-faint">Cut</span><span class="key cnc-key-tool">Tool</span></span>
         </div>
-        <div class="compare">
-          <figure><figcaption data-before-label>Original order</figcaption><div class="stage"><svg viewBox="0 0 640 380" role="img" aria-label="Original order of cuts" data-before></svg></div></figure>
-          <figure><figcaption data-after-label>Optimized order</figcaption><div class="stage"><svg viewBox="0 0 640 380" role="img" aria-label="Optimized order of cuts" data-after></svg></div></figure>
+        <div class="cnc-view cnc-view-wide" data-view>
+          <canvas class="cnc-canvas" tabindex="0" role="img" aria-label="Original and optimized routes in 3D, loading" aria-describedby="cnc-o-turn" data-canvas></canvas>
+          <div class="cnc-labels" aria-hidden="true" data-labels></div>
+          <p class="cnc-view-msg" aria-live="polite" data-view-msg></p>
+          <div class="cnc-view-foot">
+            <span class="cnc-turn" id="cnc-o-turn" data-turn>Drag or use the arrow keys to turn the view.</span>
+            <button type="button" class="cnc-view-btn" data-view-toggle>Top view</button>
+          </div>
+        </div>
+        <div class="cnc-race" data-race-row hidden>
+          <button type="button" class="icon-btn cnc-race-btn" data-race disabled>Run both routes</button>
+          <div class="cnc-lanes" aria-live="off">
+            <div class="cnc-lane"><span class="cnc-lane-name" data-lane-name="before">Original order</span><span class="cnc-lane-value" data-count="before"></span><span class="cnc-lane-note" data-lane-note="before"></span></div>
+            <div class="cnc-lane"><span class="cnc-lane-name" data-lane-name="after">Optimized order</span><span class="cnc-lane-value" data-count="after"></span><span class="cnc-lane-note" data-lane-note="after"></span></div>
+          </div>
         </div>
         <dl class="stats" data-stats></dl>
-        <p class="route" data-route></p>
+        <p class="cnc-route" data-route></p>
         <div class="row-actions">
           <button type="button" class="link-btn" data-download="gcode">Download optimized G-code</button>
           <button type="button" class="link-btn" data-send>Open in the visualizer</button>
@@ -901,10 +949,14 @@
           drops. Because a contour can end away from where it starts, each reversal is scored
           on the whole route with prefix sums, O(n²) per pass. Savings are XY rapid distance
           from the origin and exclude Z travel. The original order is kept if a heuristic would
-          make it worse.
+          make it worse. Both routes are written as G-code and parsed back, and the optimized
+          program's feed moves are compared with the original's to confirm that no cut changed.
+          In the race both tools move at the same speed along their whole path, so the gap at
+          the finish is the travel saved; the cycle times assume 600 mm/min cutting and
+          5,000 mm/min rapids.
         </p>
       </details>
-      <ul class="tags"><li>Python</li><li>Heuristics</li><li>2-opt</li><li>Geometry</li></ul>
+      <ul class="tags"><li>Python</li><li>Heuristics</li><li>2-opt</li><li>Geometry</li><li>WebGL</li></ul>
     </article>
   </div>
 </section>
