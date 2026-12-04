@@ -127,7 +127,7 @@
       var label = self.labels[m[5]];
       self.messages.push({
         id: m[0], s: s, a: a, from: self.slot[m[3]], to: self.slot[m[4]],
-        style: MESSAGE_STYLE[label] || OTHER_MESSAGE, fate: m[7], au: m[2],
+        style: MESSAGE_STYLE[label] || OTHER_MESSAGE, fate: m[7], au: m[2], label: label,
       });
     });
     this.messages.sort(function (x, y) { return x.s - y.s || x.id - y.id; });

@@ -53,9 +53,8 @@
 
 <main id="top">
 
-<!-- Hero: the statement, in front of a live cluster the visitor can break -->
-<section class="hero on-night" aria-labelledby="hero-title" data-hero>
-  <canvas class="hero-canvas" data-hero-canvas aria-hidden="true"></canvas>
+<!-- Hero: the statement, beside a live cluster the visitor can break -->
+<section class="hero" aria-labelledby="hero-title" data-hero>
   <div class="wrap hero-inner">
     <div class="hero-copy">
       <h1 id="hero-title"><span>I build backend systems</span> <span>and developer tools,</span> <span>and prove they work.</span></h1>
@@ -72,7 +71,28 @@
       </div>
     </div>
 
-    <!-- The console for the cluster drawn on the canvas -->
+    <!-- The cluster itself: what is happening right now, and what just happened -->
+    <figure class="hero-visual" aria-labelledby="hero-visual-title">
+      <h2 id="hero-visual-title" class="sr-only">A live five-node Raft cluster</h2>
+      <div class="hero-stage">
+        <canvas class="hero-canvas" data-hero-canvas role="img" aria-label="Five servers on a ring and two clients, with the messages between them."></canvas>
+        <!-- One button per server, over the spot where it is drawn: crash or restart it. -->
+        <div class="hero-labels" data-hero-labels></div>
+      </div>
+      <figcaption class="hero-caption">
+        <ol class="hero-story" data-hero-story aria-live="polite" aria-label="What just happened"></ol>
+        <p class="hero-legend">
+          <span class="lg lg-beat">Heartbeat or log entry</span>
+          <span class="lg lg-vote">Vote</span>
+          <span class="lg lg-client">Client request or reply</span>
+          <span class="lg lg-ack">Write acknowledged</span>
+          <span class="lg lg-lost">Message lost</span>
+        </p>
+        <p class="hero-time">Slowed 50 times while a message is in flight, 4 times in between, so each one can be followed.</p>
+      </figcaption>
+    </figure>
+
+    <!-- The console for the cluster -->
     <aside class="cluster" aria-labelledby="cluster-title" data-cluster>
       <div class="cluster-say">
         <h2 id="cluster-title">Break this cluster</h2>
@@ -102,8 +122,6 @@
       </div>
     </aside>
   </div>
-  <!-- One button per node, placed over the canvas where the node is drawn: crash or restart it. -->
-  <div class="hero-labels" data-hero-labels></div>
 </section>
 
 <!-- Experience right under the hero: the strongest hiring signal -->
@@ -985,7 +1003,7 @@
 </main>
 
 <!-- Contact -->
-<footer class="contact on-night" id="contact" aria-labelledby="contact-title">
+<footer class="contact" id="contact" aria-labelledby="contact-title">
   <div class="wrap">
     <h2 id="contact-title" class="section-title">Contact</h2>
     <p class="contact-lead">Open to backend and developer-tooling roles after I graduate in December 2026. Email is the fastest way to reach me.</p>
@@ -1011,6 +1029,7 @@
 <script src="script.js?v=20261202"></script>
 <script src="assets/gl-stage.js?v=20261202"></script>
 <script src="assets/prism.js?v=20261202"></script>
+<script src="assets/cluster-view.js?v=20261202"></script>
 <script src="assets/hero.js?v=20261202"></script>
 <script src="assets/demo-worldline.js?v=20261202"></script>
 <script src="assets/demo-faultline.js?v=20261202"></script>

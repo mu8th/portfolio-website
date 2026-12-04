@@ -8,11 +8,11 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap" rel="stylesheet">
 <style>
-  html, body { margin: 0; width: 1200px; height: 630px; overflow: hidden; background: #0a0e24; }
-  canvas { position: absolute; inset: 0; width: 1200px; height: 630px; }
-  .copy { position: absolute; left: 72px; top: 0; bottom: 0; width: 820px; display: flex; flex-direction: column; justify-content: center; color: #f4f6ff; font-family: Archivo, sans-serif; }
+  html, body { margin: 0; width: 1200px; height: 630px; overflow: hidden; background: #10152f; }
+  canvas { position: absolute; left: 760px; top: 70px; width: 400px; height: 470px; }
+  .copy { position: absolute; left: 72px; top: 0; bottom: 0; width: 660px; display: flex; flex-direction: column; justify-content: center; color: #f4f6ff; font-family: Archivo, sans-serif; }
   .name { font-size: 26px; font-weight: 650; color: #c7d3ff; margin: 0 0 26px; }
-  h1 { margin: 0; font-stretch: 116%; font-weight: 780; font-size: 54px; line-height: 1.02; letter-spacing: -0.026em; }
+  h1 { margin: 0; font-stretch: 116%; font-weight: 780; font-size: 50px; line-height: 1.03; letter-spacing: -0.026em; }
   h1 span { display: block; }
   .line { margin: 30px 0 0; font-size: 24px; color: #a9b4de; }
   .line b { color: #f4f6ff; font-weight: 700; }
@@ -28,17 +28,22 @@
 <script>window.Portfolio = { reducedMotion: true, color: {} };</script>
 <script src="../assets/gl-stage.js"></script>
 <script src="../assets/prism.js"></script>
+<script src="../assets/cluster-view.js"></script>
 <script>
   (async function () {
     await document.fonts.ready;
     var run = await (await fetch('../assets/worldline-hero.json')).json();
-    var prism = new Portfolio.Prism(document.getElementById('c'), { axis: [0.83, 0.5] });
-    prism.load(run, 0);
-    prism.spotRadius = 0.5; prism.spotFloor = 0.3; prism.baseScale = 0.62;
-    // A moment with history behind it: the cluster a little after its first leader crashed.
-    prism.now = 8200;
-    prism.render(0.016);
-    prism.render(0.016);
+    var view = new Portfolio.ClusterView(document.getElementById('c'));
+    view.load(run, 0);
+    // A moment with messages in the air: the leader's heartbeats on their way out.
+    var t = 2000, messages = view.model.messages;
+    for (var i = 0; i < messages.length; i++) {
+      var m = messages[i];
+      if (m.s > 1800 && m.label === 'AppendEntries' && m.a > m.s) { t = m.s + (m.a - m.s) * 0.55; break; }
+    }
+    view.now = t;
+    view.render(0.016);
+    view.render(0.016);
     document.title = 'ready';
   })();
 </script>

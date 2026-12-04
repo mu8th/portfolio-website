@@ -19,7 +19,8 @@ page and the demo API on one origin; in production Caddy sits in front of it.
 ```
 index.html, styles.css, script.js   the page, the design system, shared helpers
 assets/gl-stage.js                  a small WebGL2 renderer for glowing line work
-assets/prism.js                     a WorldLine trace drawn as a space-time diagram
+assets/prism.js                     a WorldLine trace drawn as a space-time diagram (the replay)
+assets/cluster-view.js              the cluster as it is right now: servers, clients, messages in flight
 assets/hero.js                      the live cluster at the top of the page
 assets/demo-*.js, demo-*.css        one file pair per demo
 backend/main.py                     routes; each demo's logic is in backend/services/
@@ -35,11 +36,11 @@ behind it.
 
 ### Design
 
-Two grounds. The page is paper for reading; every demo is an instrument on
-night for looking. Hue is reserved: amber is a fault that was injected or a
-limit, red is something that broke, green is something that held. Normal
-operation is drawn in light alone. Type is Archivo, whose width axis carries the
-headings, with Martian Mono for code only.
+One dark ground at three depths: the page, each demo set into it a step
+darker, and the wells where data is drawn darker still. Hue is reserved: amber
+is a fault that was injected or a limit, red is something that broke, green is
+something that held. Normal operation is drawn in light alone. Type is Archivo,
+whose width axis carries the headings, with Martian Mono for code only.
 
 ## Running it locally
 

@@ -1,11 +1,14 @@
 /* Hero: a live Raft cluster the visitor can break.
 
    The cluster is the project's real Raft implementation running inside the
-   WorldLine simulator on the server. The page plays the simulation's trace at
-   a fraction of real speed and asks for more a little ahead of the playhead.
-   Injecting a fault sends the complete fault list back; because a run is a
-   pure function of its seed and its faults, the server can recompute the
-   future from that instant and the picture simply continues.
+   WorldLine simulator on the server. The page plays the simulation's trace and
+   asks for more a little ahead of the playhead. Injecting a fault sends the
+   complete fault list back; because a run is a pure function of its seed and
+   its faults, the server recomputes the future from that instant and the
+   picture simply continues.
+
+   Playback is slowed so each message can be followed: 50 times while any
+   message is in flight, 4 times in between. The caption says so.
 
    If the server cannot be reached the hero plays a recording made by the same
    code, and says so. */
@@ -14,7 +17,7 @@
   var P = window.Portfolio;
   var hero = document.querySelector('[data-hero]');
   var canvas = hero && hero.querySelector('[data-hero-canvas]');
-  if (!P || !P.Prism || !hero || !canvas) return;
+  if (!P || !P.ClusterView || !hero || !canvas) return;
 
   var panel = hero.querySelector('[data-cluster]');
   var el = {
@@ -25,12 +28,14 @@
     status: panel.querySelector('[data-cluster-status]'),
     pause: panel.querySelector('[data-cluster-pause]'),
     actions: panel.querySelectorAll('[data-cluster-act]'),
+    story: hero.querySelector('[data-hero-story]'),
   };
 
-  var SPEED = 0.16;            // virtual ms per real ms: the cluster runs about six times slower than life
+  var SLOW = 0.02;             // virtual ms per real ms while a message is in flight (50 times slower)
+  var FAST = 0.25;             // and while none is (4 times slower)
   var START_MS = 1600;         // open on a cluster that already has a leader and a past
   var CHUNK_MS = 3000;         // how much future to ask for at a time
-  var LEAD_MS = 1300;          // ask again when this little future is left
+  var LEAD_MS = 1200;          // ask again when this little future is left
   var REACT_MS = 12;           // a fault lands this far ahead of the playhead
 
   var state = {
@@ -43,48 +48,28 @@
     live: false,               // true once the server has answered
     recording: false,          // true when playing the bundled recording
     paused: P.reducedMotion,
-    visible: false,
-    acked: 0,
-    checked: 0,
+    speed: FAST,
     linearizable: true,
     violation: null,
     epoch: 0,                  // bumps on every injection so stale answers are dropped
   };
 
-  var prism = new P.Prism(canvas, {
+  var view = new P.ClusterView(canvas, {
     labels: hero.querySelector('[data-hero-labels]'),
-    axis: [0.7, 0.42],
     onNode: function (pid, nodeState) {
       inject(nodeState === 'down' ? ['restart', pid] : ['crash', pid], nodeState === 'down' ? 'Restarting' : 'Crashing');
     },
   });
-  if (!prism.ok) {
-    hero.classList.add('no-webgl');
+  if (!view.ok) {
     el.status.textContent = 'This browser cannot draw the live view (WebGL 2 is unavailable).';
     disable(true);
     return;
   }
-  prism.spotRadius = 0.62;
-  prism.spotFloor = 0.32;
-  prism.now = START_MS;
+  view.now = START_MS;
 
   function disable(off) {
     el.actions.forEach(function (b) { b.disabled = off; });
   }
-
-  function layout() {
-    // On narrow screens the canvas is a band above the text, so centre the ring in it.
-    var narrow = window.matchMedia('(max-width: 979px)').matches;
-    var rect = canvas.getBoundingClientRect();
-    prism.axis = narrow ? [0.5, 0.47] : [0.725, 0.44];
-    // Keep the ring clear of the headline: it may reach at most to just past the middle of the page.
-    var ringPx = 0.29 * rect.height;
-    prism.baseScale = narrow ? 1 : Math.min(1, (0.19 * rect.width) / Math.max(1, ringPx));
-    prism.spotRadius = narrow ? 2 : 0.66;
-    prism.spotFloor = narrow ? 1 : 0.3;
-  }
-  layout();
-  window.addEventListener('resize', layout);
 
   /* ── Data ──────────────────────────────────────────────────────────── */
 
@@ -98,15 +83,12 @@
   }
 
   function accept(run, fromMs) {
-    prism.load(run, Math.round(fromMs * 1000));
+    view.load(run, Math.round(fromMs * 1000));
     state.horizon = run.end_us / 1000;
     state.known = state.horizon;
     state.duration = run.duration_us / 1000;
     state.violation = run.violation;
-    if (run.live) {
-      state.checked = run.live.checked_ops;
-      state.linearizable = run.live.linearizable;
-    }
+    if (run.live) state.linearizable = run.live.linearizable;
   }
 
   function extend() {
@@ -142,7 +124,7 @@
     state.recording = true;
     disable(true);
     fetch('assets/worldline-hero.json').then(function (r) { return r.json(); }).then(function (run) {
-      prism.load(run, 0);
+      view.load(run, 0);
       state.horizon = state.known = run.end_us / 1000;
       state.duration = state.horizon;
       say('The demo server is unreachable. This is a recording of the same simulation.');
@@ -162,7 +144,7 @@
     if (!state.live || state.recording) return;
     if (typeof faults[0] === 'string') faults = [faults];
     var last = state.faults.length ? state.faults[state.faults.length - 1][0] / 1000 : -1;
-    var atMs = Math.max(prism.now + REACT_MS, last + 0.001);
+    var atMs = Math.max(view.now + REACT_MS, last + 0.001);
     if (atMs >= state.duration - 100) return;
     if (state.faults.length + faults.length > 60) { restart('Starting a fresh cluster.'); return; }
     // Faults at the same instant fire in the order given.
@@ -192,20 +174,20 @@
     state.faults = [];
     state.epoch++;
     state.horizon = state.known = 0;
-    prism.now = START_MS;
+    view.now = START_MS;
     say(message);
     start();
   }
 
   function act(name) {
-    var model = prism.model;
+    var model = view.model;
     if (name === 'crash-leader') inject(['crash', 'leader', 2500000], 'Crashing the leader');
     else if (name === 'isolate-leader') inject(['isolate', 'leader', 3500000], 'Isolating the leader');
     else if (name === 'loss') inject(['loss', 300000, 4000000], 'Dropping messages');
     else if (name === 'heal') {
       var faults = [['heal'], ['loss', 0]];
       for (var i = 0; i < model.nodes; i++) {
-        var s = model.stateAt(i, prism.now);
+        var s = model.stateAt(i, view.now);
         if (s && s.state === 3) faults.push(['restart', model.procs[i].id]);
       }
       inject(faults, 'Healing');
@@ -222,7 +204,7 @@
   });
   if (state.paused) { el.pause.setAttribute('aria-pressed', 'true'); el.pause.textContent = 'Play'; }
 
-  /* ── Readout ───────────────────────────────────────────────────────── */
+  /* ── Readout and narration ─────────────────────────────────────────── */
 
   var shown = {};
   function show(key, text, tone) {
@@ -233,7 +215,7 @@
   }
 
   function readout() {
-    var model = prism.model, now = prism.now;
+    var model = view.model, now = view.now;
     if (!model.nodes) return;
     var leader = model.leaderAt(now);
     var leaderText = leader < 0 ? 'none, electing' : model.procs[leader].name + ', term ' + model.stateAt(leader, now).term;
@@ -255,55 +237,69 @@
       show('linear', state.recording ? 'recorded' : state.linearizable ? 'linearizable' : 'not linearizable',
         state.recording ? '' : state.linearizable ? 'good' : 'bad');
     }
+    narrate();
+  }
+
+  // The last three things the cluster did, newest first, in the nodes' own words.
+  var told = '';
+  function narrate() {
+    var items = view.story(3);
+    var key = items.map(function (item) { return item.t + item.text; }).join('|');
+    if (key === told) return;
+    told = key;
+    el.story.replaceChildren();
+    if (!items.length) {
+      var waiting = document.createElement('li');
+      waiting.textContent = 'Waiting for the cluster to start.';
+      el.story.appendChild(waiting);
+    }
+    items.forEach(function (item) {
+      var li = document.createElement('li');
+      if (item.fault) li.className = 'is-fault';
+      li.textContent = item.text;
+      el.story.appendChild(li);
+    });
   }
 
   /* ── Frame loop ────────────────────────────────────────────────────── */
 
-  var last = 0, raf = 0, pointer = [0, 0], frames = 0, slow = 0;
+  var last = 0, raf = 0, frames = 0, slow = 0;
   function frame(time) {
     raf = requestAnimationFrame(frame);
     var dt = last ? Math.min(0.1, (time - last) / 1000) : 0.016;
     last = time;
     if (!state.paused) {
-      var next = prism.now + dt * 1000 * SPEED;
+      // Ease between the two speeds so the motion never jerks.
+      var target = view.inFlight() ? SLOW : FAST;
+      state.speed += (target - state.speed) * Math.min(1, dt * 10);
+      var next = view.now + dt * 1000 * state.speed;
       // Never play past what is known to be true.
-      prism.now = Math.min(next, Math.max(prism.now, state.known));
-      if (state.recording && prism.now >= state.duration - 50) prism.now = START_MS;
+      view.now = Math.min(next, Math.max(view.now, state.known));
+      if (state.recording && view.now >= state.duration - 50) view.now = START_MS;
       if (!state.recording && state.live) {
-        if (state.horizon - prism.now < LEAD_MS) extend();
-        if (prism.now >= state.duration - 200) restart('Starting a fresh cluster.');
+        if (state.horizon - view.now < LEAD_MS) extend();
+        if (view.now >= state.duration - 200) restart('Starting a fresh cluster.');
       }
     }
-    prism.parallax[0] += (pointer[0] - prism.parallax[0]) * Math.min(1, dt * 3);
-    prism.parallax[1] += (pointer[1] - prism.parallax[1]) * Math.min(1, dt * 3);
-    prism.render(dt);
+    view.render(dt);
     if (++frames % 6 === 0) readout();
     // A machine that cannot keep up gets the cheaper picture: less glow, then fewer pixels.
     if (dt > 0.034) slow++; else slow = Math.max(0, slow - 1);
     if (slow > 50) {
       slow = 0;
-      if (prism.stage.glow > 1) prism.stage.glow = 1;
-      else if (prism.stage.maxDpr > 1) prism.stage.maxDpr = 1;
-      else prism.stage.glow = 0;
+      if (view.stage.glow > 1) view.stage.glow = 1;
+      else if (view.stage.maxDpr > 1) view.stage.maxDpr = 1;
+      else view.stage.glow = 0;
     }
   }
 
   P.whileVisible(hero, function (visible) {
-    state.visible = visible;
     cancelAnimationFrame(raf);
     last = 0;
     if (visible) raf = requestAnimationFrame(frame);
   });
 
-  if (!P.reducedMotion && window.matchMedia('(pointer: fine)').matches) {
-    hero.addEventListener('pointermove', function (e) {
-      var rect = hero.getBoundingClientRect();
-      pointer[0] = ((e.clientX - rect.left) / rect.width - 0.5) * 2;
-      pointer[1] = -((e.clientY - rect.top) / rect.height - 0.5) * 2;
-    });
-    hero.addEventListener('pointerleave', function () { pointer[0] = 0; pointer[1] = 0; });
-  }
-
   disable(true);
+  narrate();
   start();
 })();
