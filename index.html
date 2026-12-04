@@ -275,7 +275,7 @@
           <a href="https://github.com/mu8th/portfolio-website/blob/main/backend/services/contract_diff.py" target="_blank" rel="noopener">Code behind this demo</a>
         </div>
       </header>
-      <div class="demo" data-demo="contract">
+      <div class="demo ct" data-demo="contract">
         <div class="demo-bar">
           <p class="demo-question">Would releasing Orders API v1.3.0 break clients built for v1.2.0?</p>
           <span class="status" data-status role="status">Loading…</span>
@@ -284,60 +284,104 @@
           <button type="button" role="tab" id="contract-tab-diff" aria-controls="contract-panel-diff" aria-selected="true" data-tab="diff">Compare versions</button>
           <button type="button" role="tab" id="contract-tab-validate" aria-controls="contract-panel-validate" aria-selected="false" data-tab="validate" tabindex="-1">Validate a response</button>
         </div>
+        <p class="sr-only" aria-live="polite" data-ct-announce></p>
         <div class="tab-panel" id="contract-panel-diff" role="tabpanel" aria-labelledby="contract-tab-diff">
-          <div class="contract-verdict" data-contract-verdict></div>
-          <div class="contract-grid">
-            <div class="contract-changes">
-              <div class="filters" role="group" aria-label="Filter changes">
+          <div class="ct-verdict" data-ct-verdict>
+            <p class="ct-pending">Comparing the two versions on the server…</p>
+          </div>
+          <div class="ct-main" data-ct-main hidden>
+            <div class="ct-board" data-ct-board>
+              <div class="ct-head" aria-hidden="true">
+                <p class="ct-ver"><span class="ct-ver-name" data-ct-old-name>v1.2.0</span><span class="ct-ver-note">What clients were built for</span></p>
+                <p class="ct-release">Release</p>
+                <p class="ct-ver"><span class="ct-ver-name" data-ct-new-name>v1.3.0</span><span class="ct-ver-note" data-ct-new-note>About to ship</span></p>
+              </div>
+              <div class="ct-wiring">
+                <canvas class="ct-wires" data-ct-wires role="img" aria-label="Wiring from v1.2.0 to v1.3.0"></canvas>
+                <div class="ct-rows" data-ct-rows role="group" aria-label="Endpoints and fields of v1.2.0 beside v1.3.0. Arrow keys move between changes."></div>
+              </div>
+              <p class="ct-stale" data-ct-stale hidden></p>
+              <p class="ct-key-note">Each wire points the way its data travels: calls and request bodies go from clients to v1.3.0, response bodies come back to them. A pulse stops where its wire is cut.</p>
+            </div>
+            <div class="ct-inspect">
+              <div class="ct-detail" data-ct-detail aria-live="polite"></div>
+              <div class="ct-spec-bar">
+                <div class="segmented" role="radiogroup" aria-label="Spec shown" data-ct-spec-pick>
+                  <button type="button" role="radio" aria-checked="false" data-spec="old">v1.2.0</button>
+                  <button type="button" role="radio" aria-checked="true" data-spec="new">v1.3.0, editable</button>
+                </div>
+                <button type="button" class="link-btn" data-ct-reset hidden>Reset to v1.3.0</button>
+              </div>
+              <div class="ct-editor" data-ct-editor="old" hidden>
+                <div class="ct-gutter" aria-hidden="true"><div data-gutter></div></div>
+                <div class="ct-code">
+                  <div class="ct-layer" aria-hidden="true"><div data-layer></div></div>
+                  <textarea class="ct-input" id="contract-old" readonly spellcheck="false" wrap="off" aria-label="Orders API v1.2.0 spec, read only"></textarea>
+                </div>
+              </div>
+              <div class="ct-editor" data-ct-editor="new">
+                <div class="ct-gutter" aria-hidden="true"><div data-gutter></div></div>
+                <div class="ct-code">
+                  <div class="ct-layer" aria-hidden="true"><div data-layer></div></div>
+                  <textarea class="ct-input" id="contract-edit" spellcheck="false" wrap="off" autocomplete="off" autocapitalize="off" aria-label="Orders API v1.3.0 spec. Edit it and the comparison runs again." aria-describedby="contract-spec-note"></textarea>
+                </div>
+              </div>
+              <p class="field-note ct-note-line" id="contract-spec-note" data-ct-spec-note>Edit v1.3.0 here; the server compares every edit with v1.2.0.</p>
+            </div>
+          </div>
+          <div class="ct-changes" data-ct-changes hidden>
+            <div class="ct-changes-bar">
+              <h4 class="ct-changes-title">Every change, and what a v1.2.0 client would see</h4>
+              <div class="filters" role="group" aria-label="Filter changes" data-ct-filters>
                 <button type="button" class="chip-btn" aria-pressed="true" data-filter="all">All</button>
                 <button type="button" class="chip-btn" aria-pressed="false" data-filter="breaking">Breaking</button>
                 <button type="button" class="chip-btn" aria-pressed="false" data-filter="non-breaking">Safe</button>
               </div>
-              <ol class="change-list" data-changes></ol>
             </div>
-            <div class="spec-panel">
-              <div class="spec-tabs" role="group" aria-label="Spec shown">
-                <button type="button" class="chip-btn" aria-pressed="false" data-spec="old">v1.2.0</button>
-                <button type="button" class="chip-btn" aria-pressed="true" data-spec="new">v1.3.0</button>
-                <button type="button" class="chip-btn" aria-pressed="false" data-spec="edit">Edit v1.3.0</button>
-                <button type="button" class="link-btn" data-spec-reset hidden>Reset edits</button>
-              </div>
-              <div class="code-view" data-spec-view aria-label="OpenAPI spec"></div>
-              <label class="sr-only" for="contract-edit">Edit the v1.3.0 spec</label>
-              <textarea id="contract-edit" class="code-edit" spellcheck="false" data-spec-edit hidden></textarea>
-              <p class="field-note" data-spec-note>Select a change to see its line. Choose Edit v1.3.0 to change the spec; the diff updates as you type.</p>
-            </div>
+            <ol class="ct-list" data-ct-list></ol>
           </div>
         </div>
         <div class="tab-panel" id="contract-panel-validate" role="tabpanel" aria-labelledby="contract-tab-validate" hidden>
-          <p class="demo-hint">A v1.2.0 server still answers <code>GET /orders/{order_id}</code> like this. Does the response honor the v1.3.0 contract?</p>
-          <div class="validate-grid">
-            <div>
-              <label class="field-label" for="contract-body">Response body (JSON)</label>
-              <textarea id="contract-body" class="code-edit" rows="9" spellcheck="false" data-body></textarea>
-              <div class="row-actions">
-                <label class="field-label inline" for="contract-version">Contract
-                  <select id="contract-version" data-version>
-                    <option value="new">v1.3.0</option>
-                    <option value="old">v1.2.0</option>
-                    <option value="edited">Your edited v1.3.0</option>
-                  </select>
-                </label>
-                <button type="button" class="btn btn-run" data-validate>Validate</button>
+          <p class="demo-hint" data-ct-validate-hint hidden>A v1.2.0 server still answers <code>GET /orders/{order_id}</code> like this. Does the response honor the contract? Edit the body and it is checked again.</p>
+          <div class="ct-validate" data-ct-validate hidden>
+            <div class="ct-check">
+              <div class="ct-check-bar">
+                <span class="ct-bar-label" id="contract-against">Check against</span>
+                <div class="segmented" role="radiogroup" aria-labelledby="contract-against" data-ct-contract>
+                  <button type="button" role="radio" aria-checked="true" data-version="new">v1.3.0</button>
+                  <button type="button" role="radio" aria-checked="false" data-version="old">v1.2.0</button>
+                  <button type="button" role="radio" aria-checked="false" data-version="edited" disabled>Your edit</button>
+                </div>
+                <button type="button" class="link-btn" data-ct-body-reset hidden>Reset the body</button>
+              </div>
+              <div class="ct-editor ct-editor-body" data-ct-editor="body">
+                <div class="ct-gutter" aria-hidden="true"><div data-gutter></div></div>
+                <div class="ct-code">
+                  <div class="ct-layer" aria-hidden="true"><div data-layer></div></div>
+                  <textarea class="ct-input" id="contract-body" spellcheck="false" wrap="off" autocomplete="off" autocapitalize="off" aria-label="Response body, JSON. Edit it and it is checked again."></textarea>
+                </div>
               </div>
             </div>
-            <div class="violations" data-violations aria-live="polite"></div>
+            <div class="ct-result" data-ct-result></div>
           </div>
+          <div class="ct-result" data-ct-validate-wait><p class="ct-pending">Waiting for the comparison to load…</p></div>
         </div>
       </div>
       <details class="about-demo">
         <summary>About this demo</summary>
         <p>
-          The diff is direction-aware: a new required field breaks clients that send requests
-          but not clients that read responses, and a removed field is the reverse. Schemas used
-          both ways get the stricter verdict. Validation runs the project's own contract
-          enforcer, which converts the operation's response schema to JSON Schema and reports
-          field-level drift.
+          The board lines up every endpoint and schema field of v1.2.0 with the same one in
+          v1.3.0 and wires the two together across the release line. A change that would break
+          clients built for v1.2.0 cuts its wire there and says why; a safe change keeps it
+          whole and lit; something new is a stub on the new side. Whether a change breaks
+          depends on which way data crosses the wire. In a request body clients are the
+          writers, so a new required field or a narrower type breaks them; in a response body
+          they are the readers, so a removed field or a wider type breaks them instead. Schemas
+          used both ways, or by no endpoint, get the stricter verdict. When a comparison
+          arrives, a pulse runs along each wire the way its data travels and stops where the
+          wire is cut. Every edit to v1.3.0 is compared again on the server. Validation runs the
+          project's own contract enforcer, which converts the operation's response schema to
+          JSON Schema; each violation it reports is marked where it occurs in the body.
         </p>
       </details>
       <ul class="tags"><li>Python</li><li>OpenAPI</li><li>JSON Schema</li><li>FastAPI</li><li>SQLAlchemy</li></ul>
