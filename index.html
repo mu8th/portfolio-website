@@ -282,52 +282,71 @@
           <a href="https://github.com/mu8th/portfolio-website/blob/main/backend/services/chaos.py" target="_blank" rel="noopener">Code behind this demo</a>
         </div>
       </header>
-      <div class="demo" data-demo="faultline">
+      <div class="demo fl" data-demo="faultline">
         <div class="demo-bar">
-          <p class="demo-question">Does the shop service keep orders under 60 ms when something breaks?</p>
-          <span class="status" data-status role="status">Loading saved run…</span>
+          <p class="demo-question">Does the shop service keep orders under <span data-fl-slo>60</span> ms when something breaks?</p>
+          <span class="status" data-status role="status">Loading the saved runs…</span>
         </div>
-        <div class="demo-controls">
-          <div class="segmented" role="radiogroup" aria-label="Fault to inject" data-fault-choice>
+        <div class="demo-controls fl-controls">
+          <div class="segmented fl-choice" role="radiogroup" aria-label="Fault to inject" data-fault-choice>
             <button type="button" role="radio" aria-checked="true" data-scenario="cpu">CPU pressure</button>
-            <button type="button" role="radio" aria-checked="false" data-scenario="latency">Network delay</button>
-            <button type="button" role="radio" aria-checked="false" data-scenario="kill">Process kill</button>
+            <button type="button" role="radio" aria-checked="false" tabindex="-1" data-scenario="latency">Network delay</button>
+            <button type="button" role="radio" aria-checked="false" tabindex="-1" data-scenario="kill">Process kill</button>
           </div>
-          <label class="switch">
+          <label class="switch fl-switch">
             <input type="checkbox" data-mitigation>
             <span class="switch-track" aria-hidden="true"></span>
-            <span data-mitigation-label>Apply mitigation: cache the inventory check</span>
+            <span data-mitigation-label>Apply the fix</span>
           </label>
-          <button type="button" class="btn btn-run" data-run>Run live (about 15 s)</button>
+          <button type="button" class="btn btn-run fl-run" data-run>Run live, about 15 s</button>
         </div>
-        <p class="demo-hint" data-fault-describe>Eight CPU-burning processes compete with the service for 6 s.</p>
-        <div class="chaos-verdict" data-verdict hidden></div>
-        <figure class="chart-figure">
-          <svg class="chart" data-chaos-chart role="img" aria-label="Request latency over the experiment"></svg>
-          <figcaption class="chart-legend">
-            <span class="key key-orders">POST /api/orders (graded)</span>
-            <span class="key key-health">GET /health</span>
-            <span class="key key-slo">60 ms SLO</span>
-            <span class="key key-error">Failed request</span>
+        <p class="demo-hint fl-hint" data-fault-describe></p>
+        <p class="error-box fl-notice" data-fl-notice role="alert" hidden></p>
+        <figure class="fl-figure">
+          <figcaption class="fl-legend" data-fl-legend>
+            <span class="fl-key fl-key-orders"><span>Orders <code>POST /api/orders</code></span></span>
+            <span class="fl-key fl-key-ghost" data-fl-ghost-key hidden><span data-fl-ghost-text></span></span>
+            <span class="fl-key fl-key-health"><span>Health check <code>GET /health</code></span></span>
+            <span class="fl-key fl-key-limit"><span><span data-fl-slo>60</span> ms p95 limit</span></span>
+            <span class="fl-key fl-key-fault"><span>Fault injected</span></span>
+            <span class="fl-key fl-key-failed"><span>Failed request</span></span>
+            <span class="fl-key fl-key-down" data-fl-down-key hidden><span>Process down</span></span>
           </figcaption>
+          <div class="fl-scope" data-fl-scope tabindex="0" role="group" aria-roledescription="chart" aria-label="Latency of every request in the run. Use the left and right arrow keys to read each order." aria-describedby="fl-readout">
+            <canvas class="fl-canvas" data-fl-canvas role="img" aria-label="Loading the saved run"></canvas>
+            <div class="fl-tip" data-fl-tip hidden></div>
+            <div class="fl-msg" data-fl-msg hidden></div>
+          </div>
+          <p class="sr-only" id="fl-readout" aria-live="polite" data-fl-readout></p>
+          <ol class="fl-windows" data-fl-windows aria-label="The three hypotheses, each graded on one window of the run"></ol>
         </figure>
-        <div class="chaos-results" data-chaos-results></div>
-        <details class="log">
-          <summary>Event log</summary>
-          <ol class="log-lines" data-log></ol>
+        <div class="fl-result">
+          <div class="fl-verdict" data-fl-verdict aria-live="polite"></div>
+          <div class="fl-fix" data-fl-fix></div>
+        </div>
+        <details class="fl-log">
+          <summary data-fl-log-summary>Event log</summary>
+          <ol class="fl-log-lines" data-fl-log></ol>
         </details>
       </div>
       <details class="about-demo">
         <summary>About this demo</summary>
         <p>
-          FaultLine spawns its bundled shop service, probes <code>POST /api/orders</code> and
-          <code>GET /health</code> every 0.4 s, injects the fault for 6 s, then grades three
-          hypotheses on the orders probe: steady state before the fault, behavior during it,
-          and recovery after. The last run of each choice is saved and shown on load; one
-          experiment runs at a time, so if someone else is running one you will watch theirs.
+          FaultLine spawns its bundled shop service and probes <code>POST /api/orders</code>
+          and then <code>GET /health</code> every 0.4 s, so a slow answer delays the next probe.
+          It injects the fault for 6 s, then grades three hypotheses on the orders probe, one
+          per window: steady state before the fault, behavior during it, and recovery after.
+          Each caps the share of failed requests, and all but the process kill's middle one
+          also cap p95 latency. The chart draws every request on a log scale, so a quick health
+          check and an order held up by the network delay are both readable; when the runs with
+          and without the fix both exist, the other one is drawn faintly behind. Point at the
+          chart, or focus it and use the arrow keys, to read each order. The last run of each
+          choice is saved and shown on load. Run live streams the experiment over a WebSocket
+          as it happens. One runs at a time, so if someone else is running one you watch
+          theirs, and the server stops any run that has not finished after 60 s.
         </p>
       </details>
-      <ul class="tags"><li>Python</li><li>asyncio</li><li>FastAPI</li><li>SLOs</li><li>Chaos engineering</li></ul>
+      <ul class="tags"><li>Python</li><li>asyncio</li><li>FastAPI</li><li>WebSocket</li><li>SLOs</li><li>Chaos engineering</li><li>Canvas</li></ul>
     </article>
 
     <!-- API Contract Tester -->
