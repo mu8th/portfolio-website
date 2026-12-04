@@ -11,6 +11,7 @@ Endpoints
 * ``GET  /api/summary``           -- hero snapshot (cached for 10 minutes).
 * ``GET  /api/contract``          -- v1.2.0 -> v1.3.0 compatibility diff + both specs.
 * ``POST /api/contract``          -- diff an edited v1.3.0 against v1.2.0.
+* ``POST /api/contract/edit``     -- diff the demo editor's text; unreadable text is a 200 INVALID.
 * ``POST /api/contract/validate`` -- validate a response body (contract tester engine).
 * ``GET  /api/profile``           -- profile the order report with chosen fixes.
 * ``GET  /api/scan``              -- graded scan of the labeled vulnerable sample app.
@@ -271,9 +272,9 @@ def rag_ask(body: dict) -> dict:
     question = str(body.get("question", ""))[:240] if isinstance(body, dict) else ""
     try:
         return rag.ask(question)
-    except Exception as exc:  # pragma: no cover - defensive
+    except Exception:  # pragma: no cover - defensive
         logger.exception("rag ask failed")
-        return {"status": "ERROR", "error": str(exc), "answer": "",
+        return {"status": "ERROR", "error": "The CodeRAG demo failed on the server.", "answer": "",
                 "sources": [], "model": "n/a", "latency_ms": 0}
 
 

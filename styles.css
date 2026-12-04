@@ -483,6 +483,43 @@ h1, h2, h3, h4 { font-weight: 800; line-height: 1.05; letter-spacing: -0.018em; 
 .key-slo::before { border-top-style: dashed; border-color: var(--warn); }
 .key-error::before { content: '×'; width: auto; border: 0; color: var(--fail); font-weight: 800; line-height: 0.8; }
 
+/* Shared demo parts: a time scrubber, a code editor with a line gutter, a row of figures. */
+.scrubber { display: flex; align-items: center; gap: 0.7rem; margin-top: 0.7rem; }
+.scrubber input[type="range"] { flex: 1 1 auto; width: 100%; min-width: 0; accent-color: #eef2ff; }
+.scrubber output { min-width: 9.5rem; color: var(--fg-2); font-size: 0.84rem; text-align: right; font-variant-numeric: tabular-nums; }
+@media (max-width: 559px) {
+  .scrubber { flex-wrap: wrap; }
+  .scrubber output { flex-basis: 100%; min-width: 0; text-align: left; }
+  .segmented { display: flex; width: 100%; }
+  .segmented button { flex: 1 1 0; padding: 0.35rem 0.4rem; font-size: 0.84rem; }
+  .hypotheses li { grid-template-columns: 1.3rem minmax(0, 1fr); }
+  .hypotheses .measured { grid-column: 2; text-align: left; }
+}
+.editor {
+  display: grid; grid-template-columns: 2.6rem minmax(0, 1fr); height: 22rem;
+  border: 1.5px solid var(--rule-2); border-radius: var(--r-control); background: var(--well); overflow: hidden;
+}
+.editor:focus-within { border-color: var(--fg); }
+.gutter { overflow: hidden; padding: 0.7rem 0; font: 400 0.76rem/1.65 var(--mono); font-stretch: 85%; color: var(--fg-3); text-align: right; }
+.gutter div { padding-right: 0.5rem; }
+.gutter div.is-current { color: var(--night); background: #eef2ff; }
+.editor textarea {
+  width: 100%; height: 100%; resize: none; border: 0; padding: 0.7rem 0.6rem; background: transparent;
+  font: 400 0.76rem/1.65 var(--mono); font-stretch: 85%; white-space: pre; overflow: auto;
+}
+.editor textarea:focus { outline: none; }
+@media (max-width: 959px) { .editor { height: 15rem; } }
+.stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.9rem 1.5rem; margin-top: 1.25rem; padding-top: 1.1rem; border-top: 1px solid var(--rule); }
+@media (min-width: 720px) { .stats { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.stats dt { color: var(--fg-2); font-size: 0.86rem; }
+.stats dd { font-stretch: 125%; font-weight: 780; font-size: 1.35rem; line-height: 1.2; font-variant-numeric: tabular-nums; letter-spacing: -0.015em; }
+.stats dd.good { color: var(--pass); }
+
+/* A disabled button keeps still under the pointer. */
+.btn[disabled]:hover, .btn[aria-disabled="true"]:hover { border-color: var(--rule-2); background: transparent; }
+.btn-primary[disabled]:hover { background: var(--fg); border-color: var(--fg); }
+@media (max-width: 559px) { .status { white-space: normal; flex: 1 1 100%; } }
+
 /* ── Skills ─────────────────────────────────────────────────────────── */
 
 .skill-list { border-top: 2px solid var(--ink); }
