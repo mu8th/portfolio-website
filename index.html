@@ -567,17 +567,35 @@
           <button type="button" role="tab" id="scan-tab-snippet" aria-controls="scan-panel-snippet" aria-selected="false" data-tab="snippet" tabindex="-1">Scan your code</button>
         </div>
         <div class="tab-panel" id="scan-panel-sample" role="tabpanel" aria-labelledby="scan-tab-sample">
-          <div class="scan-scores" data-scan-scores></div>
-          <div class="filters" role="group" aria-label="Filter lines">
-            <button type="button" class="chip-btn" aria-pressed="true" data-filter="all">All lines</button>
-            <button type="button" class="chip-btn" aria-pressed="false" data-filter="true_positive">Caught</button>
-            <button type="button" class="chip-btn" aria-pressed="false" data-filter="correctly_ignored">Safe, not flagged</button>
-            <button type="button" class="chip-btn" aria-pressed="false" data-filter="missed">Missed</button>
+          <div class="scan-note is-loading" data-scan-note>Scanning the sample app on the server…</div>
+          <div class="scan-xray" data-scan-xray data-filter="all" hidden>
+            <section class="scan-score" aria-label="Score">
+              <div class="scan-rates" data-scan-rates>
+                <p class="scan-rate" data-rate="precision"><span class="scan-rate-name">Precision</span> <b class="scan-rate-value" data-precision>–</b> <span class="scan-rate-sum" data-precision-sum></span></p>
+                <p class="scan-rate" data-rate="recall"><span class="scan-rate-name">Recall</span> <b class="scan-rate-value" data-recall>–</b> <span class="scan-rate-sum" data-recall-sum></span></p>
+                <p class="scan-replay" data-scan-replay></p>
+              </div>
+              <div class="scan-matrix" role="group" aria-label="Graded lines by verdict. Select a count to show those lines." data-scan-matrix>
+                <button type="button" class="chip-btn scan-all" aria-pressed="true" data-filter="all">All <span data-count="all">–</span><span class="sr-only"> graded lines</span></button>
+                <span class="scan-head" aria-hidden="true">Flagged</span>
+                <span class="scan-head" aria-hidden="true">Not flagged</span>
+                <span class="scan-side" aria-hidden="true">Planted flaws</span>
+                <button type="button" class="scan-cell" aria-pressed="false" data-filter="true_positive" data-col="flagged" data-side="flaw"><b data-count="true_positive">–</b><span class="scan-units" aria-hidden="true" data-units="true_positive"></span><span class="scan-cell-name"><span class="scan-glyph" data-v="true_positive"></span>Caught<span class="sr-only">: planted flaws the scanner flagged</span></span></button>
+                <button type="button" class="scan-cell" aria-pressed="false" data-filter="missed" data-side="flaw"><b data-count="missed">–</b><span class="scan-units" aria-hidden="true" data-units="missed"></span><span class="scan-cell-name"><span class="scan-glyph" data-v="missed"></span>Missed<span class="sr-only">: planted flaws it did not flag</span></span></button>
+                <span class="scan-side" aria-hidden="true">Safe <span>look-alikes</span></span>
+                <button type="button" class="scan-cell" aria-pressed="false" data-filter="false_positive" data-col="flagged"><b data-count="false_positive">–</b><span class="scan-units" aria-hidden="true" data-units="false_positive"></span><span class="scan-cell-name"><span class="scan-glyph" data-v="false_positive"></span>False alarms<span class="sr-only">: safe look-alikes it flagged</span></span></button>
+                <button type="button" class="scan-cell" aria-pressed="false" data-filter="correctly_ignored"><b data-count="correctly_ignored">–</b><span class="scan-units" aria-hidden="true" data-units="correctly_ignored"></span><span class="scan-cell-name"><span class="scan-glyph" data-v="correctly_ignored"></span>Safe, not flagged<span class="sr-only">: safe look-alikes it left alone</span></span></button>
+              </div>
+            </section>
+            <div class="scan-map" data-scan-map>
+              <canvas class="scan-minimap" role="img" aria-label="Minimap of the sample app" data-scan-minimap></canvas>
+            </div>
+            <div class="scan-code" data-scan-code></div>
+            <section class="scan-inspect" aria-label="Selected line" aria-live="polite" data-scan-inspect></section>
           </div>
-          <div class="scan-files" data-scan-files></div>
         </div>
         <div class="tab-panel" id="scan-panel-snippet" role="tabpanel" aria-labelledby="scan-tab-snippet" hidden>
-          <div class="row-actions">
+          <div class="demo-controls scan-paste-controls">
             <label class="field-label inline" for="scan-language">Language
               <select id="scan-language" data-language>
                 <option value="python">Python</option>
@@ -585,10 +603,19 @@
                 <option value="config">Config / .env</option>
               </select>
             </label>
+            <button type="button" class="link-btn" data-scan-example hidden>Load the example</button>
+            <p class="field-note scan-paste-note">Scanned on the server as you type, with the same line rules.</p>
           </div>
-          <label class="sr-only" for="scan-code">Code to scan</label>
-          <textarea id="scan-code" class="code-edit" rows="8" spellcheck="false" data-snippet></textarea>
-          <div class="snippet-result" data-snippet-result aria-live="polite"></div>
+          <div class="scan-editor" data-scan-editor>
+            <div class="scan-gutter" aria-hidden="true"><div data-scan-gutter></div></div>
+            <div class="scan-edit">
+              <div class="scan-layer" aria-hidden="true" data-scan-layer></div>
+              <label class="sr-only" for="scan-code">Code to scan</label>
+              <textarea id="scan-code" spellcheck="false" wrap="off" autocomplete="off" autocapitalize="off" data-snippet></textarea>
+            </div>
+          </div>
+          <div class="scan-result-live" aria-live="polite" data-snippet-sum></div>
+          <div class="scan-result" data-snippet-result></div>
         </div>
       </div>
       <details class="about-demo">
@@ -597,12 +624,22 @@
           The rules are line-based regular expressions, each paired with a suppression for its
           most common safe look-alike (parameterized queries, escaped templates, environment
           lookups). Every line of the sample app that matters is labeled in
-          <code>expected.json</code>, so precision and recall are measured, not claimed. The one
-          miss is deliberate: SQL built across two lines needs taint analysis, which line rules
-          cannot do.
+          <code>expected.json</code>, so precision and recall are measured, not claimed: the
+          engine scans the app's four files on the server when this page loads, and the scan
+          line replays its verdicts in reading order, with precision and recall shown once the
+          last verdict has landed. The scan time shown is the fastest of five timed runs of the
+          engine's pass, because a single run shares the server with every other demo loading
+          on this page. The engine reports only what it flags, so to show why, the
+          server also runs the engine's own patterns and suppressions on each line, and keeps
+          that explanation only where it reproduces the engine's findings. The one miss is
+          deliberate: SQL built across two lines needs taint analysis, which line rules cannot
+          do. To show where its two halves are, the server finds the lines that assign the
+          names the missed line uses and runs the engine's two SQL patterns on them; that lookup
+          explains the miss and changes no verdict. Scan your code runs the same line rules (not
+          the dependency check) on what you paste, as you type.
         </p>
       </details>
-      <ul class="tags"><li>Python</li><li>Static analysis</li><li>Security</li><li>FastAPI</li></ul>
+      <ul class="tags"><li>Python</li><li>Static analysis</li><li>Security</li><li>Regular expressions</li><li>FastAPI</li></ul>
     </article>
 
     <!-- Performance Profiler -->

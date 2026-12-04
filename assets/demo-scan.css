@@ -1,31 +1,341 @@
-/* Vulnerability Scanner: graded sample app and snippet scan.
-   Shared controls and tokens come from styles.css. */
+/* Vulnerability Scanner: the graded sample app as an X-ray of its code, and
+   live marks on pasted code. Shared controls and tokens come from styles.css.
 
-.scan-scores { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem 1.5rem; margin-bottom: 1.25rem; padding-bottom: 1.1rem; border-bottom: 1px solid var(--rule); }
-@media (min-width: 720px) { .scan-scores { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-.score-box b { display: block; font-stretch: 125%; font-weight: 800; font-size: 1.9rem; line-height: 1.1; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
-.score-box span { color: var(--fg-2); font-size: 0.86rem; }
-.score-box.good b { color: var(--pass); }
-.score-box.warn b { color: var(--warn); }
-.scan-files { display: grid; gap: 1rem; max-height: 32rem; overflow: auto; padding-right: 0.25rem; }
-.scan-file h4 { font: 400 0.76rem var(--mono); font-stretch: 85%; color: var(--fg-2); margin-bottom: 0.4rem; letter-spacing: 0; }
-.scan-line {
-  display: grid; grid-template-columns: 2.4rem minmax(0, 1fr); gap: 0.25rem 0.6rem;
-  padding: 0.5rem 0.7rem; border-left: 3px solid var(--rule-2);
-  border-radius: 2px; margin-bottom: 0.3rem; background: var(--tint);
+   Hue keeps the page's rule. Red is a planted flaw the scanner caught (it
+   would break), green a look-alike it correctly left alone, amber a flaw it
+   missed or a false alarm (a limit of the tool). The code itself is light on
+   night. Each verdict also has a shape, so color never carries it alone. */
+
+/* ── Verdict glyphs ─────────────────────────────────────────────────── */
+
+.scan-glyph { display: inline-block; flex: none; width: 0.62rem; height: 0.62rem; vertical-align: -0.02em; }
+.scan-glyph[data-v="true_positive"] { background: var(--fail); border-radius: 1px; }
+.scan-glyph[data-v="correctly_ignored"] { border: 2px solid var(--pass); border-radius: 50%; }
+.scan-glyph[data-v="missed"] { background: var(--warn); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.scan-glyph[data-v="false_positive"] {
+  background: var(--warn);
+  clip-path: polygon(20% 0, 50% 30%, 80% 0, 100% 20%, 70% 50%, 100% 80%, 80% 100%, 50% 70%, 20% 100%, 0 80%, 30% 50%, 0 20%);
 }
-.scan-line .ln { color: var(--fg-3); font: 400 0.74rem/1.7 var(--mono); font-stretch: 85%; text-align: right; }
-.scan-line pre { margin: 0; overflow-x: auto; font: 400 0.76rem/1.7 var(--mono); font-stretch: 85%; white-space: pre; }
-.scan-line .why { grid-column: 2; color: var(--fg-2); font-size: 0.86rem; }
-.scan-line .verdict { font-weight: 700; margin-right: 0.35rem; }
-.scan-line.true_positive { border-left-color: var(--fail); }
-.scan-line.true_positive .verdict { color: var(--fail); }
-.scan-line.correctly_ignored { border-left-color: var(--pass); }
-.scan-line.correctly_ignored .verdict { color: var(--pass); }
-.scan-line.missed, .scan-line.false_positive { border-left-color: var(--warn); }
-.scan-line.missed .verdict, .scan-line.false_positive .verdict { color: var(--warn); }
-mark.hit { background: rgba(255, 70, 100, 0.3); color: inherit; border-radius: 2px; }
-.snippet-result { margin-top: 0.9rem; }
-.finding { padding: 0.65rem 0.8rem; border-left: 3px solid var(--fail); border-radius: 2px; margin-bottom: 0.4rem; font-size: 0.92rem; background: var(--tint); }
-.finding pre { margin: 0.4rem 0; overflow-x: auto; font: 400 0.76rem/1.7 var(--mono); font-stretch: 85%; }
-.finding p { color: var(--fg-2); font-size: 0.88rem; }
+
+/* ── Layout: score, minimap, code and the selected line ─────────────── */
+
+.scan-note { color: var(--fg-2); font-size: 0.93rem; padding: 0.4rem 0; }
+.scan-note:empty { display: none; }
+/* While the scan runs, the well the code will fill keeps its place, so the
+   page does not jump when the result arrives. */
+.scan-note.is-loading {
+  display: grid; place-items: center; min-height: 40rem; padding: 1rem;
+  border-radius: var(--r-control); background: var(--well); box-shadow: inset 0 0 0 1px var(--rule);
+}
+@media (min-width: 760px) { .scan-note.is-loading { min-height: 44rem; } }
+@media (min-width: 1360px) { .scan-note.is-loading { min-height: 41rem; } }
+
+.scan-xray {
+  display: grid; gap: 1.1rem 0.75rem;
+  grid-template-columns: minmax(0, 1fr) 2.4rem;
+  grid-template-areas: "score score" "code map" "inspect inspect";
+}
+@media (min-width: 760px) {
+  .scan-xray {
+    gap: 1.4rem 1rem;
+    grid-template-columns: 6.5rem minmax(0, 1fr);
+    grid-template-areas: "score score" "map code" "inspect inspect";
+  }
+}
+@media (min-width: 1360px) {
+  /* One instrument: the code sets the height, and the explanation scrolls
+     inside it rather than pushing the panel taller. */
+  .scan-xray {
+    height: 41rem; gap: 1rem 1rem;
+    grid-template-columns: 6.5rem minmax(0, 1fr) 19.5rem;
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-areas: "map code score" "map code inspect";
+  }
+  .scan-score { row-gap: 0.95rem; }
+  .scan-cell { padding-block: 0.45rem; }
+}
+
+/* ── Score: the confusion table, with precision and recall read off it ─ */
+
+.scan-score { grid-area: score; display: grid; gap: 1.1rem 3rem; align-content: start; }
+@media (min-width: 900px) and (max-width: 1359px) {
+  .scan-score { grid-template-columns: auto minmax(0, 27rem); align-items: center; justify-content: space-between; }
+}
+.scan-rates { position: relative; display: flex; gap: 0.9rem 2rem; }
+.scan-rate { flex: 1 1 0; display: grid; align-content: start; gap: 0.25rem; min-width: 0; max-width: 13rem; cursor: default; }
+.scan-rate-name { color: var(--fg-2); font-size: 0.86rem; font-weight: 560; }
+.scan-rate-value {
+  font-stretch: 125%; font-weight: 800; font-size: 2.4rem; line-height: 0.95;
+  letter-spacing: -0.025em; font-variant-numeric: tabular-nums; color: var(--fg-3);
+}
+.scan-rates.is-final .scan-rate-value { color: var(--fg); }
+.scan-rate-sum { min-height: 1.35em; color: var(--fg-2); font-size: 0.84rem; font-variant-numeric: tabular-nums; }
+/* While the scan line runs, its progress sits where the derivations will be. */
+.scan-replay {
+  position: absolute; left: 0; right: 0; bottom: 0; line-height: 1.35;
+  color: var(--fg-2); font-size: 0.84rem; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
+.scan-matrix { display: grid; grid-template-columns: minmax(4.5rem, max-content) minmax(0, 1fr) minmax(0, 1fr); }
+.scan-matrix .scan-all {
+  justify-self: start; align-self: end; margin: 0 0.75rem 0.45rem 0; min-height: 1.9rem; padding: 0.2rem 0.7rem;
+  font-size: 0.82rem; font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.scan-matrix .scan-all[aria-pressed="true"] { background: transparent; color: var(--fg); border-color: var(--fg); }
+.scan-head {
+  align-self: end; padding: 0 0.7rem 0.45rem; border-bottom: 1px solid var(--rule-2);
+  color: var(--fg-2); font-size: 0.82rem; font-weight: 560;
+}
+.scan-side { align-self: center; max-width: 5.5rem; padding-right: 0.7rem; color: var(--fg-2); font-size: 0.82rem; font-weight: 560; line-height: 1.25; }
+.scan-side span { white-space: nowrap; }
+.scan-cell {
+  display: grid; gap: 0.3rem; justify-items: start; align-content: start; min-height: 3.75rem;
+  padding: 0.55rem 0.7rem; border: 0; border-left: 1px solid var(--rule); border-bottom: 1px solid var(--rule);
+  border-radius: 0; background: transparent; color: var(--fg); text-align: left;
+  transition: background-color 0.12s;
+}
+.scan-cell b {
+  font-stretch: 125%; font-weight: 800; font-size: 1.7rem; line-height: 1; letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums; color: var(--fg-3);
+}
+/* One mark per graded line, dropped in as the scan line passes that line:
+   the count drawn as the lines it counts. Room for two rows keeps the cells
+   of a row aligned. */
+.scan-units { display: flex; flex-wrap: wrap; align-content: flex-start; gap: 3px; min-height: 15px; width: 100%; }
+.scan-unit { display: grid; width: 6px; height: 6px; border-radius: 1px; }
+.scan-unit .scan-glyph { width: 6px; height: 6px; }
+.scan-unit .scan-glyph[data-v="correctly_ignored"] { border-width: 1.5px; }
+.scan-unit.is-new .scan-glyph { animation: scan-pop 0.4s ease-out; }
+/* The selected line's own mark: where that line is counted. */
+.scan-unit.is-current { outline: 1.5px solid var(--fg); outline-offset: 1.5px; }
+.scan-cell-name { display: inline-flex; align-items: center; gap: 0.4rem; color: var(--fg-2); font-size: 0.82rem; line-height: 1.2; }
+/* A cell's key mark takes its hue only once a line has landed in it; until
+   then (and for a cell that stays empty) its shape is drawn in dim light, not
+   in a faded hue, which would read as a color of its own. */
+.scan-cell:not(.has-count) .scan-cell-name .scan-glyph { background-color: var(--fg-3); border-color: var(--fg-3); }
+.scan-cell:not(.has-count) .scan-cell-name .scan-glyph[data-v="correctly_ignored"] { background-color: transparent; }
+.scan-cell.has-count[data-filter="true_positive"] b { color: var(--fail); }
+.scan-cell.has-count[data-filter="correctly_ignored"] b { color: var(--pass); }
+.scan-cell.has-count[data-filter="missed"] b,
+.scan-cell.has-count[data-filter="false_positive"] b { color: var(--warn); }
+.scan-cell:not([aria-disabled="true"]):hover { background: var(--tint); }
+.scan-cell[aria-pressed="true"] { background: rgba(199, 211, 255, 0.12); box-shadow: inset 0 0 0 1.5px var(--fg); }
+.scan-cell[aria-disabled="true"] { cursor: default; }
+.scan-cell[aria-disabled="true"] .scan-cell-name { color: var(--fg-3); }
+.scan-matrix.show-precision .scan-cell[data-col="flagged"],
+.scan-matrix.show-recall .scan-cell[data-side="flaw"] { background: var(--tint); box-shadow: inset 0 0 0 1px var(--rule-2); }
+.scan-cell b.is-tick { animation: scan-tick 0.45s ease-out; }
+@keyframes scan-tick { from { opacity: 0.25; transform: translateY(-0.12em); } }
+
+/* ── Minimap: every line of the app at once, drawn from its text ────── */
+
+.scan-map { grid-area: map; position: relative; min-height: 6rem; touch-action: pan-y; }
+.scan-minimap { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: pointer; }
+.scan-file-btn {
+  position: absolute; left: 0; right: 0; display: block; padding: 0; border: 0; background: none;
+  font: 400 0.62rem/1.3 var(--mono); font-stretch: 85%; color: var(--fg-2); text-align: left;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.scan-file-btn:hover { color: var(--fg); text-decoration: underline; }
+@media (max-width: 759px) { .scan-file-btn { display: none; } }
+
+/* ── The code, whole, with line numbers and a verdict gutter ────────── */
+
+.scan-code {
+  grid-area: code; position: relative; height: 24rem; overflow: auto;
+  border-radius: var(--r-control); background: var(--well); box-shadow: inset 0 0 0 1px var(--rule);
+  font: 400 0.72rem/1.7 var(--mono); font-stretch: 85%;
+}
+@media (min-width: 760px) { .scan-code { height: 27rem; font-size: 0.74rem; } }
+@media (min-width: 1360px) { .scan-code { height: auto; font-size: 0.72rem; } }
+/* overflow: clip (not hidden) keeps the moving shade inside without making
+   this a scroll container, so the gutter still sticks to the code's edge.
+   The room under the last line lets it, and the lines that explain it, sit
+   clear of the bottom edge when selected. */
+.scan-lines {
+  --scan-num-w: 2.4rem; --scan-gut-w: 1.35rem;
+  position: relative; width: max-content; min-width: 100%; padding-bottom: 5rem; overflow: clip;
+}
+.scan-file-head {
+  position: sticky; top: 0; z-index: 3; display: flex; align-items: baseline;
+  padding: 0.45rem 0.9rem 0.4rem 0.7rem; border-bottom: 1px solid var(--rule); background: var(--well);
+  font: inherit; font-weight: 400; line-height: 1.6; letter-spacing: 0; color: var(--fg);
+}
+.scan-file-head span { position: sticky; left: 0.7rem; }
+.scan-file-head small { margin-left: 1rem; font-family: var(--font); font-stretch: 100%; font-size: 0.78rem; color: var(--fg-3); }
+.scan-file + .scan-file { margin-top: 0.5rem; }
+.scan-row { display: grid; grid-template-columns: var(--scan-num-w) var(--scan-gut-w) max-content; }
+.scan-num {
+  position: sticky; left: 0; z-index: 2; padding-right: 0.45rem; text-align: right;
+  background: var(--well); color: var(--fg-3); user-select: none; font-variant-numeric: tabular-nums;
+}
+.scan-gut { position: sticky; left: var(--scan-num-w); z-index: 2; display: grid; background: var(--well); }
+.scan-mark {
+  display: grid; place-items: center; width: 100%; padding: 0; border: 0; border-radius: 2px;
+  background: transparent; color: inherit;
+}
+/* Inside its own box, so the sticky file header cannot cover the ring. */
+.scan-mark:focus-visible { outline-offset: -2px; }
+.scan-tx { padding: 0 0.5rem 0 0.55rem; font: inherit; white-space: pre; color: var(--fg); }
+.scan-ts { color: var(--ice); }
+.scan-tc { color: var(--fg-3); }
+.scan-row.is-graded { cursor: pointer; }
+
+/* A phone shows whole lines, so every matched span is on screen: a long line
+   wraps and continues two characters in from its own indent. */
+@media (max-width: 759px) {
+  .scan-lines { --scan-num-w: 2.1rem; --scan-gut-w: 1.2rem; width: auto; }
+  .scan-row { grid-template-columns: var(--scan-num-w) var(--scan-gut-w) minmax(0, 1fr); }
+  .scan-tx {
+    white-space: pre-wrap; overflow-wrap: anywhere;
+    padding-left: calc(0.55rem + var(--scan-lead, 0ch) + 2ch); text-indent: calc(-1 * (var(--scan-lead, 0ch) + 2ch));
+  }
+  .scan-mark { align-self: start; height: 1.7em; }
+}
+
+/* A verdict shows only once the scan line has reached its line. */
+.scan-row:not(.is-landed) .scan-glyph { visibility: hidden; }
+mark.scan-m { background: none; color: inherit; border-radius: 2px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.scan-row.is-landed mark.hit { background: rgba(255, 70, 100, 0.24); box-shadow: inset 0 -2px 0 var(--fail); color: #eef2ff; }
+.scan-row.is-landed mark.hit2 { box-shadow: inset 0 -2px 0 var(--fail); }
+.scan-row.is-landed mark.fa { background: var(--tint-warn); box-shadow: inset 0 -2px 0 var(--warn); }
+.scan-row.is-landed mark.clr { background: rgba(78, 230, 160, 0.12); box-shadow: inset 0 -1.5px 0 rgba(78, 230, 160, 0.75); }
+.scan-row.is-landed.v-true_positive { background: rgba(255, 70, 100, 0.07); }
+.scan-row.is-landed.v-missed,
+.scan-row.is-landed.v-false_positive { background: rgba(255, 165, 61, 0.1); }
+.scan-row.is-landed.v-correctly_ignored { background: rgba(78, 230, 160, 0.045); }
+.scan-row.is-new { animation: scan-land 0.9s ease-out; }
+.scan-row.is-new .scan-glyph { animation: scan-pop 0.4s ease-out; }
+.scan-row.v-true_positive { --scan-flash: rgba(255, 70, 100, 0.42); }
+.scan-row.v-missed, .scan-row.v-false_positive { --scan-flash: rgba(255, 165, 61, 0.42); }
+.scan-row.v-correctly_ignored { --scan-flash: rgba(78, 230, 160, 0.3); }
+@keyframes scan-land { from { background-color: var(--scan-flash); } }
+@keyframes scan-pop { from { transform: scale(2.4); opacity: 0; } }
+
+/* A filter keeps its own lines lit and lets the rest go back to plain code. */
+.scan-row.is-landed.is-out { background: none; }
+.scan-row.is-out mark.scan-m { background: none; box-shadow: none; color: inherit; }
+.scan-row.is-out .scan-glyph { opacity: 0.28; }
+.scan-row.is-selected .scan-num { color: var(--fg); font-weight: 650; box-shadow: inset 3px 0 0 var(--fg); }
+.scan-row.is-selected.v-true_positive { background: rgba(255, 70, 100, 0.15); }
+.scan-row.is-selected.v-missed,
+.scan-row.is-selected.v-false_positive { background: rgba(255, 165, 61, 0.18); }
+.scan-row.is-selected.v-correctly_ignored { background: rgba(78, 230, 160, 0.1); }
+
+/* The missed injection, traced: each half of the SQL rule where it is, the
+   names that carry it, and a bracket from each source to the missed line.
+   Amber, because it is the miss; dashed, because it is a path, not a match. */
+.scan-row mark.scan-m.flow, .scan-row.is-out mark.scan-m.flow {
+  background: rgba(255, 165, 61, 0.1); box-shadow: inset 0 -1.5px 0 rgba(255, 165, 61, 0.35);
+  border-bottom: 1.5px dashed var(--warn); border-radius: 2px 2px 0 0; color: var(--fg);
+}
+.scan-tx .scan-eol { font-size: 0.95em; }
+.scan-eol.flow { color: var(--warn); }
+.scan-flow {
+  position: absolute; z-index: 1; left: calc(var(--scan-num-w) + var(--scan-gut-w) + 0.05rem); width: 0.32rem;
+  border: 1.5px solid var(--warn); border-right: 0; border-radius: 3px 0 0 3px; pointer-events: none;
+}
+
+/* The scan line and the part of the code it has not reached yet. Both move
+   by transform only, so a frame of the sweep repaints nothing. */
+.scan-shade {
+  position: absolute; left: 0; right: 0; top: 0; height: 100%; z-index: 4;
+  background: rgba(6, 9, 25, 0.68); pointer-events: none; will-change: transform;
+}
+.scan-beam {
+  position: absolute; left: 0; right: 0; top: 0; z-index: 5; height: 1px;
+  background: #eef2ff; box-shadow: 0 0 7px 1px rgba(238, 242, 255, 0.45);
+  pointer-events: none; display: none; will-change: transform;
+}
+.scan-xray.is-sweeping .scan-beam { display: block; }
+.scan-xray.is-done .scan-shade { display: none; }
+
+/* ── The selected line ──────────────────────────────────────────────── */
+
+.scan-inspect { grid-area: inspect; display: grid; grid-template-rows: minmax(0, 1fr) auto; min-height: 0; font-size: 0.92rem; }
+@media (min-width: 1360px) { .scan-inspect { padding-top: 1rem; border-top: 1px solid var(--rule); font-size: 0.88rem; } }
+.scan-inspect-body { display: grid; align-content: start; gap: 0.45rem; min-height: 0; overflow: auto; }
+.scan-verdict {
+  display: flex; align-items: baseline; gap: 0.55rem;
+  font-stretch: 125%; font-weight: 800; font-size: 1.15rem; line-height: 1.15; letter-spacing: -0.01em;
+}
+.scan-verdict .scan-glyph { width: 0.7rem; height: 0.7rem; }
+.scan-verdict[data-v="true_positive"] { color: var(--fail); }
+.scan-verdict[data-v="correctly_ignored"] { color: var(--pass); }
+.scan-verdict[data-v="missed"], .scan-verdict[data-v="false_positive"] { color: var(--warn); }
+.scan-head-row { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.2rem 1rem; }
+.scan-loc { font-family: var(--mono); font-stretch: 85%; font-size: 0.74rem; color: var(--fg-2); }
+.scan-inspect-body p:not(.scan-pattern) { color: var(--fg-2); line-height: 1.42; }
+.scan-rule summary { width: fit-content; cursor: pointer; color: var(--fg-2); font-size: 0.84rem; font-weight: 560; }
+.scan-rule summary:hover { color: var(--fg); }
+.scan-rule .scan-pattern { margin-top: 0.35rem; }
+.scan-inspect-body b, .scan-item b { color: var(--fg); font-weight: 650; }
+.scan-q { font-size: 0.78rem; padding: 0.05rem 0.25rem; border-radius: 2px; background: var(--tint); color: var(--fg); white-space: pre-wrap; overflow-wrap: anywhere; }
+.scan-q.hit { background: rgba(255, 70, 100, 0.22); }
+.scan-q.fa { background: var(--tint-warn); }
+.scan-q.clr { background: rgba(78, 230, 160, 0.14); }
+.scan-pattern { font-family: var(--mono); font-stretch: 85%; font-size: 0.7rem; line-height: 1.55; color: var(--fg-3); overflow-wrap: anywhere; }
+.scan-steps { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 0.45rem; padding-top: 0.6rem; border-top: 1px solid var(--rule); }
+.scan-steps .btn[aria-disabled="true"]:hover { border-color: var(--rule-2); background: transparent; }
+.scan-pos { margin-left: auto; color: var(--fg-3); font-size: 0.84rem; font-variant-numeric: tabular-nums; }
+
+/* ── Scan your code: marks on the lines as you type ─────────────────── */
+
+.scan-paste-controls { align-items: flex-end; }
+.scan-paste-controls .link-btn { margin-bottom: 0.45rem; }
+.scan-paste-note { margin: 0 0 0.55rem auto; }
+.scan-editor {
+  display: grid; grid-template-columns: 3.4rem minmax(0, 1fr); height: 17rem;
+  border: 1.5px solid var(--rule-2); border-radius: var(--r-control); background: var(--well); overflow: hidden;
+}
+.scan-editor:focus-within { border-color: var(--fg); }
+@media (min-width: 960px) { .scan-editor { height: 19rem; } }
+.scan-gutter {
+  overflow: hidden; border-right: 1px solid var(--rule);
+  font: 400 0.76rem/1.65 var(--mono); font-stretch: 85%; color: var(--fg-3); user-select: none;
+}
+.scan-gutter > div { padding: 0.7rem 0; }
+.scan-gl { display: grid; grid-template-columns: 1.4rem minmax(0, 1fr); align-items: center; padding-right: 0.55rem; text-align: right; font-variant-numeric: tabular-nums; }
+.scan-gl span { display: grid; place-items: center; }
+.scan-gl.has-hit { color: var(--fg); }
+.scan-edit { position: relative; overflow: hidden; }
+.scan-layer, .scan-edit textarea {
+  margin: 0; padding: 0.7rem 0.8rem; border: 0;
+  font: 400 0.76rem/1.65 var(--mono); font-stretch: 85%; letter-spacing: 0; tab-size: 2; white-space: pre;
+}
+/* max-content: the layer never wraps a line the textarea does not wrap,
+   however narrow the editor is. */
+.scan-layer { position: absolute; top: 0; left: 0; width: max-content; min-width: 100%; color: transparent; pointer-events: none; }
+.scan-layer mark.hit { background: rgba(255, 70, 100, 0.3); box-shadow: inset 0 -2px 0 var(--fail); }
+.scan-layer mark.hit2 { box-shadow: inset 0 -2px 0 var(--fail); }
+.scan-layer mark.clr { background: rgba(78, 230, 160, 0.14); box-shadow: inset 0 -1.5px 0 rgba(78, 230, 160, 0.75); }
+.scan-eol { margin-left: 2.5em; font-family: var(--font); font-stretch: 100%; font-size: 0.92em; font-weight: 560; }
+.scan-eol.hit { color: var(--fail); }
+.scan-eol.clr { color: var(--pass); opacity: 0.85; }
+.scan-edit textarea {
+  position: relative; display: block; width: 100%; height: 100%; resize: none;
+  background: transparent; color: var(--fg); caret-color: var(--fg); overflow: auto;
+}
+.scan-edit textarea:focus { outline: none; }
+
+.scan-result-live { margin-top: 1rem; }
+.scan-result-live .empty { padding: 0; }
+.scan-result-live.is-stale, .scan-result.is-stale { opacity: 0.45; }
+.scan-result-sum { margin-bottom: 0.7rem; color: var(--fg-2); font-size: 0.98rem; }
+.scan-result-sum b { color: var(--fg); font-weight: 680; }
+.scan-result-sum b.is-fail { color: var(--fail); }
+.scan-result-sum b.is-pass { color: var(--pass); }
+.scan-items { list-style: none; padding: 0; border-top: 1px solid var(--rule); }
+.scan-item {
+  display: grid; grid-template-columns: 4.6rem minmax(0, 1fr); gap: 0.25rem 1rem;
+  padding: 0.7rem 0; border-bottom: 1px solid var(--rule); font-size: 0.92rem;
+}
+@media (max-width: 559px) { .scan-item { grid-template-columns: 3.7rem minmax(0, 1fr); gap: 0.25rem 0.6rem; } }
+.scan-item .link-btn { justify-self: start; align-self: start; padding-top: 0; font-variant-numeric: tabular-nums; }
+.scan-item-head { display: flex; align-items: center; gap: 0.5rem; }
+.scan-item p:not(.scan-item-head) { margin-top: 0.25rem; color: var(--fg-2); line-height: 1.5; }
+
+@media (prefers-reduced-motion: reduce) {
+  .scan-cell { transition: none; }
+  .scan-cell b.is-tick, .scan-row.is-new, .scan-row.is-new .scan-glyph, .scan-unit.is-new .scan-glyph { animation: none; }
+}
