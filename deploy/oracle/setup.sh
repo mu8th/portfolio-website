@@ -213,11 +213,11 @@ curl -fsS --max-time 30 http://127.0.0.1:8085/api/contract >/dev/null
 curl -fsS --max-time 30 http://127.0.0.1:8085/api/scan | grep -q '"recall"'
 curl -fsS --max-time 60 http://127.0.0.1:8085/api/profile | grep -q '"hot_path"'
 
-echo "==> Smoke test WorldLine (scenarios, and the live cluster's first seconds)"
-curl -fsS --max-time 60 http://127.0.0.1:8085/api/worldline/scenarios | grep -q '"raft-live"'
+echo "==> Smoke test WorldLine (scenarios, and a few seeds of the Raft cluster)"
+curl -fsS --max-time 60 http://127.0.0.1:8085/api/worldline/scenarios | grep -q '"raft-vote-without-log-check"'
 curl -fsS --max-time 60 -H 'Content-Type: application/json' \
-  -d '{"seed":1,"faults":[],"from_us":0,"until_us":2000000}' \
-  http://127.0.0.1:8085/api/worldline/live | grep -q '"fingerprint"'
+  -d '{"scenario":"raft","seed_start":0,"count":3,"stop_after":null}' \
+  http://127.0.0.1:8085/api/worldline/explore | grep -q '"fingerprint"'
 
 echo ""
 echo "============================================================"

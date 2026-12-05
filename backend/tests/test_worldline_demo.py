@@ -37,19 +37,6 @@ def test_scenarios_lists_the_planted_bugs(client):
         assert set(s["bug"]) >= {"id", "title", "rule", "story", "fix"}
 
 
-def test_live_window_has_the_encoded_run_and_a_verdict(client):
-    body = {"seed": 7, "faults": [[1_500_000, "crash", "leader", 400_000]],
-            "from_us": 0, "until_us": 3_000_000}
-    data = client.post("/api/worldline/live", json=body).json()
-    assert data["end_us"] == 3_000_000
-    assert len(data["fingerprint"]) == 64
-    assert any(row[2] == 0 for row in data["lifecycle"])  # the crash happened
-    assert data["live"]["linearizable"] is True
-    # The same request gives the same run: it is a pure function of its inputs.
-    again = client.post("/api/worldline/live", json=body).json()
-    assert again["fingerprint"] == data["fingerprint"]
-
-
 def test_hunt_shrink_and_replay_a_planted_bug(client):
     found = client.post("/api/worldline/explore", json={
         "scenario": "raft-vote-without-log-check", "seed_start": 0, "count": 200, "stop_after": 1,

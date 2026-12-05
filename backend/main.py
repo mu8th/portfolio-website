@@ -21,7 +21,6 @@ Endpoints
 * ``POST /api/chaos/run``         -- start a FaultLine experiment (one at a time).
 * ``WS   /ws/chaos``              -- live experiment frames (replay first).
 * ``GET  /api/worldline/scenarios`` -- WorldLine's scenarios and planted bugs.
-* ``POST /api/worldline/live``    -- a window of the hero's live cluster, with injected faults.
 * ``POST /api/worldline/explore`` -- run a range of seeds of a scenario (the bug hunt).
 * ``POST /api/worldline/shrink``  -- shrink a failing seed to its smallest schedule.
 * ``POST /api/worldline/run``     -- one complete run, trace included, for a replay.
@@ -342,12 +341,6 @@ async def _worldline(command: str, body: dict | None) -> dict:
 async def worldline_scenarios() -> dict:
     """WorldLine's scenarios, with each planted bug's rule, story and fix."""
     return await _worldline("scenarios", {})
-
-
-@app.post("/api/worldline/live", dependencies=[Depends(limit("wl-live", 120, 60))])
-async def worldline_live(body: dict | None = None) -> dict:
-    """A window of the hero's live Raft cluster, recomputed with the faults injected so far."""
-    return await _worldline("live", body)
 
 
 @app.post("/api/worldline/explore", dependencies=[Depends(limit("wl-explore", 90, 60))])

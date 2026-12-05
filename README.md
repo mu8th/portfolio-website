@@ -5,10 +5,12 @@ project's own code. Every result on the page is computed for the page view
 that shows it; when the demo server cannot be reached, the page says so instead
 of showing a stored result as a live one.
 
-The page opens on a live, five-node Raft cluster simulated by
-[WorldLine](https://github.com/mu8th/worldline). A visitor can crash its leader,
-cut it off from the others or drop messages, and watch the cluster elect a new
-leader while a linearizability checker judges what its clients were told.
+The page opens on 601 strands of light. Each is one simulated run of a
+five-node Raft cluster under crashes and partitions, computed by
+[WorldLine](https://github.com/mu8th/worldline), and it bends wherever that
+run's cluster changed leader. One strand is red: a run with a planted bug,
+which snaps where the bug broke the cluster. The WorldLine section further down
+hunts for that bug live, shrinks the failing run and replays it.
 
 ## How it is built
 
@@ -20,12 +22,12 @@ page and the demo API on one origin; in production Caddy sits in front of it.
 index.html, styles.css, script.js   the page, the design system, shared helpers
 assets/gl-stage.js                  a small WebGL2 renderer for glowing line work
 assets/prism.js                     a WorldLine trace drawn as a space-time diagram (the replay)
-assets/cluster-view.js              the cluster as it is right now: servers, clients, messages in flight
-assets/hero.js                      the live cluster at the top of the page
+assets/hero-art.js                  the hero's strands of light, one per simulated run, drawn on the GPU
+assets/hero.js                      the hero: its data, layout, pointer and motion
 assets/demo-*.js, demo-*.css        one file pair per demo
 backend/main.py                     routes; each demo's logic is in backend/services/
 deploy/oracle/                      the server bootstrap, run on every push to main
-tools/                              favicons, the hero's offline recording, the link preview image
+tools/                              favicons, the hero's runs (make_hero_strands.py), the link preview image
 ```
 
 The demos reuse the projects themselves, not copies: the backend imports the

@@ -1,11 +1,11 @@
 """Render assets/og-image.png, the picture link previews show, from tools/og.html.
 
-The page draws the hero's cluster from the real recording in
-assets/worldline-hero.json, so the preview shows what the site shows. It is
+The page draws the hero's strands from assets/hero-strands.json, the same
+simulated runs the site draws, so the preview shows what the site shows. It is
 served from a throwaway local web server and captured by a headless Chromium
 browser (Edge or Chrome).
 
-Run from the repo root, after tools/make_hero_recording.py:
+Run from the repo root, after tools/make_hero_strands.py:
     python tools/make_og_image.py [--browser PATH]
 """
 

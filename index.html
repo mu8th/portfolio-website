@@ -24,14 +24,14 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=Martian+Mono:wdth,wght@75..112.5,100..800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=20261204">
-<link rel="stylesheet" href="assets/demo-worldline.css?v=20261204">
-<link rel="stylesheet" href="assets/demo-faultline.css?v=20261204">
-<link rel="stylesheet" href="assets/demo-contract.css?v=20261204">
-<link rel="stylesheet" href="assets/demo-rag.css?v=20261204">
-<link rel="stylesheet" href="assets/demo-scan.css?v=20261204">
-<link rel="stylesheet" href="assets/demo-profile.css?v=20261204">
-<link rel="stylesheet" href="assets/demo-cnc.css?v=20261204">
+<link rel="stylesheet" href="styles.css?v=20261205">
+<link rel="stylesheet" href="assets/demo-worldline.css?v=20261205">
+<link rel="stylesheet" href="assets/demo-faultline.css?v=20261205">
+<link rel="stylesheet" href="assets/demo-contract.css?v=20261205">
+<link rel="stylesheet" href="assets/demo-rag.css?v=20261205">
+<link rel="stylesheet" href="assets/demo-scan.css?v=20261205">
+<link rel="stylesheet" href="assets/demo-profile.css?v=20261205">
+<link rel="stylesheet" href="assets/demo-cnc.css?v=20261205">
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"Person","name":"Muath Alsawaier","url":"https://muath.online/","jobTitle":"Software Engineering Intern","worksFor":{"@type":"Organization","name":"Schweitzer Engineering Laboratories"},"alumniOf":{"@type":"CollegeOrUniversity","name":"Washington State University"},"sameAs":["https://github.com/mu8th","https://www.linkedin.com/in/muath-alsawaier"]}
 </script>
@@ -53,15 +53,16 @@
 
 <main id="top">
 
-<!-- Hero: the statement, beside a live cluster the visitor can break -->
+<!-- Hero: the statement, over strands of light drawn from simulated runs -->
 <section class="hero" aria-labelledby="hero-title" data-hero>
+  <canvas class="hero-art" data-hero-art aria-hidden="true"></canvas>
   <div class="wrap hero-inner">
     <div class="hero-copy">
       <h1 id="hero-title"><span>I build backend systems</span> <span>and developer tools,</span> <span>and prove they work.</span></h1>
       <p class="hero-intro">
         Software engineering intern at Schweitzer Engineering Laboratories and Software
         Engineering student at Washington State University, graduating December 2026.
-        Every project on this page is running, starting with the cluster on this screen.
+        Every project on this page runs live, on its own code.
       </p>
       <div class="hero-actions">
         <a class="btn btn-primary" href="#projects">See the projects</a>
@@ -70,57 +71,7 @@
         <a class="btn" href="https://www.linkedin.com/in/muath-alsawaier" target="_blank" rel="noopener">LinkedIn</a>
       </div>
     </div>
-
-    <!-- The cluster itself: what is happening right now, and what just happened -->
-    <figure class="hero-visual" aria-labelledby="hero-visual-title">
-      <h2 id="hero-visual-title" class="sr-only">A live five-node Raft cluster</h2>
-      <div class="hero-stage">
-        <canvas class="hero-canvas" data-hero-canvas role="img" aria-label="Five servers on a ring and two clients, with the messages between them."></canvas>
-        <!-- One button per server, over the spot where it is drawn: crash or restart it. -->
-        <div class="hero-labels" data-hero-labels></div>
-      </div>
-      <figcaption class="hero-caption">
-        <ol class="hero-story" data-hero-story aria-live="polite" aria-label="What just happened"></ol>
-        <p class="hero-legend">
-          <span class="lg lg-beat">Heartbeat or log entry</span>
-          <span class="lg lg-vote">Vote</span>
-          <span class="lg lg-client">Client request or reply</span>
-          <span class="lg lg-ack">Write acknowledged</span>
-          <span class="lg lg-lost">Message lost</span>
-        </p>
-        <p class="hero-time">Slowed 50 times while a message is in flight, 4 times in between, so each one can be followed.</p>
-      </figcaption>
-    </figure>
-
-    <!-- The console for the cluster -->
-    <aside class="cluster" aria-labelledby="cluster-title" data-cluster>
-      <div class="cluster-say">
-        <h2 id="cluster-title">Break this cluster</h2>
-        <p class="cluster-lead">
-          Five Raft nodes are replicating a key-value store inside WorldLine, my deterministic
-          simulator. Crash one, or cut the network. A write that was acknowledged must never be lost.
-        </p>
-      </div>
-      <div class="cluster-actions">
-        <button type="button" class="btn btn-warn" data-cluster-act="crash-leader">Crash the leader</button>
-        <button type="button" class="btn btn-warn" data-cluster-act="isolate-leader">Isolate the leader</button>
-        <button type="button" class="btn btn-warn" data-cluster-act="loss">Lose 30% of messages</button>
-        <button type="button" class="btn" data-cluster-act="heal">Heal everything</button>
-      </div>
-      <dl class="readout">
-        <div><dt>Leader</dt><dd data-cluster-leader>…</dd></div>
-        <div><dt>Writes acknowledged</dt><dd data-cluster-acked>…</dd></div>
-        <div><dt>Client history</dt><dd data-cluster-linear>…</dd></div>
-        <div><dt>Raft safety checks</dt><dd data-cluster-safety>…</dd></div>
-      </dl>
-      <div class="cluster-foot">
-        <span data-cluster-status role="status">Starting the simulation…</span>
-        <span class="cluster-links">
-          <button type="button" class="link-btn" data-cluster-pause aria-pressed="false">Pause</button>
-          <a class="link-btn" href="#project-worldline">How it works</a>
-        </span>
-      </div>
-    </aside>
+    <p class="hero-note" data-hero-note></p>
   </div>
 </section>
 
@@ -1026,17 +977,17 @@
   </div>
 </footer>
 
-<script src="script.js?v=20261204"></script>
-<script src="assets/gl-stage.js?v=20261204"></script>
-<script src="assets/prism.js?v=20261204"></script>
-<script src="assets/cluster-view.js?v=20261204"></script>
-<script src="assets/hero.js?v=20261204"></script>
-<script src="assets/demo-worldline.js?v=20261204"></script>
-<script src="assets/demo-faultline.js?v=20261204"></script>
-<script src="assets/demo-contract.js?v=20261204"></script>
-<script src="assets/demo-rag.js?v=20261204"></script>
-<script src="assets/demo-scan.js?v=20261204"></script>
-<script src="assets/demo-profile.js?v=20261204"></script>
-<script src="assets/cnc-demos.js?v=20261204"></script>
+<script src="script.js?v=20261205"></script>
+<script src="assets/gl-stage.js?v=20261205"></script>
+<script src="assets/prism.js?v=20261205"></script>
+<script src="assets/hero-art.js?v=20261205"></script>
+<script src="assets/hero.js?v=20261205"></script>
+<script src="assets/demo-worldline.js?v=20261205"></script>
+<script src="assets/demo-faultline.js?v=20261205"></script>
+<script src="assets/demo-contract.js?v=20261205"></script>
+<script src="assets/demo-rag.js?v=20261205"></script>
+<script src="assets/demo-scan.js?v=20261205"></script>
+<script src="assets/demo-profile.js?v=20261205"></script>
+<script src="assets/cnc-demos.js?v=20261205"></script>
 </body>
 </html>

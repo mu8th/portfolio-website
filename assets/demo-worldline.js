@@ -37,7 +37,28 @@
   var state = {
     scenarios: {}, choice: null, epoch: 0, phase: 'idle',
     rows: [], queue: [], nextSeed: 0, totals: null, found: null,
+    board: null,        // what the index row shows: null, 'error', 'early' or 'final'
+    firstUsed: false,   // the first hunt has taken the early request below
   };
+
+  // The first hunt's first request is made as the page loads, so the index
+  // at the top of the page can say what it found before anyone scrolls here.
+  // The demo's own first hunt then takes the same answer instead of asking
+  // the server twice.
+  var FIRST = { scenario: ORDER[0], seed_start: 0, count: CHUNK.count, stop_after: 1, time_budget_ms: CHUNK.time_budget_ms };
+  function firstChunk() {
+    return P.shared('worldline:first', function () {
+      return P.post('/api/worldline/explore', FIRST, { timeout: 25000 });
+    });
+  }
+  // An error never replaces a result, and the early result never replaces
+  // the demo's own.
+  function report(kind, html) {
+    var rank = { error: 1, early: 2, final: 3 };
+    if (state.board && rank[state.board] > rank[kind]) return;
+    state.board = kind;
+    P.board('worldline', html, kind === 'error' ? 'error' : undefined);
+  }
 
   /* ── Formatting ────────────────────────────────────────────────────── */
 
@@ -96,7 +117,7 @@
   // The few first runs get the whole width and tall rows; as more arrive the
   // rows get thinner and the field splits into columns that share one time axis.
   // [columns, row pitch in px], from roomiest to densest.
-  var LAYOUTS = [[1, 9], [1, 6], [1, 4], [2, 4], [3, 4], [4, 4], [5, 3], [6, 3], [8, 3], [10, 3]];
+  var LAYOUTS = [[1, 24], [1, 16], [1, 12], [1, 9], [1, 6], [1, 4], [2, 4], [3, 4], [4, 4], [5, 3], [6, 3], [8, 3], [10, 3]];
   var hunt = { ctx: null, w: 0, h: 0, cols: 1, rows: 1, colW: 0, pitch: 4, gap: 18, page: 0 };
 
   function layoutFor(count) {
@@ -140,7 +161,7 @@
     if (!ctx) return;
     var col = Math.floor(slot / hunt.rows), r = slot % hunt.rows;
     var x0 = col * (hunt.colW + hunt.gap), y = r * hunt.pitch;
-    var hgt = hunt.pitch > 5 ? hunt.pitch - 2 : hunt.pitch - 1;
+    var hgt = hunt.pitch >= 12 ? hunt.pitch - 4 : hunt.pitch > 5 ? hunt.pitch - 2 : hunt.pitch - 1;
     var scale = hunt.colW / row.duration;
     var leaders = row.leaders;
     ctx.fillStyle = 'rgba(199,211,255,0.06)';
@@ -202,10 +223,12 @@
       if (epoch !== state.epoch) return;
       var count = Math.min(CHUNK.count, limit - state.nextSeed);
       if (count <= 0) return;
-      P.post('/api/worldline/explore', {
+      var early = !state.firstUsed && name === FIRST.scenario && state.nextSeed === 0 && count === FIRST.count;
+      if (early) state.firstUsed = true;
+      (early ? firstChunk() : P.post('/api/worldline/explore', {
         scenario: name, seed_start: state.nextSeed, count: count, stop_after: 1,
         time_budget_ms: CHUNK.time_budget_ms,
-      }, { timeout: 25000 }).then(function (d) {
+      }, { timeout: 25000 })).then(function (d) {
         if (epoch !== state.epoch) return;
         state.nextSeed += d.tried;
         d.runs.forEach(function (run) {
@@ -280,8 +303,7 @@
         : 'Not one of ' + P.num(t.runs) + ' timelines broke. The same kinds of faults that expose the planted bugs hit each of them, and every check held. ' + pace;
       el.huntCanvas.setAttribute('aria-label', P.num(t.runs) + ' runs, none broke.');
       P.setStatus(demo, 'live', P.num(t.runs) + ' timelines, none broke');
-      P.worldlineHunted = true;
-      P.board('worldline', P.num(t.runs) + ' timelines of the correct cluster: <span class="good">0 broke</span>');
+      report('final', P.num(t.runs) + ' timelines of the correct cluster: <span class="good">0 broke</span>');
       return;
     }
     var row = state.found;
@@ -466,8 +488,7 @@
     }
     el.shrinkSay.textContent = 'What is left is all it takes. Remove any one of these and the run no longer breaks this way.';
     var original = d.original;
-    P.worldlineHunted = true;
-    P.board('worldline', 'Broke at seed ' + P.num(d.seed) + ', shrunk to <span class="bad">' +
+    report('final', 'Broke at seed ' + P.num(d.seed) + ', shrunk to <span class="bad">' +
       P.num(minimal.faults.length) + (minimal.faults.length === 1 ? ' fault' : ' faults') + ' and ' +
       P.num(minimal.ops.length) + (minimal.ops.length === 1 ? ' operation' : ' operations') + '</span>');
     showReplay(d, original);
@@ -748,9 +769,18 @@
       el.huntSay.textContent = error.offline
         ? 'The demo server is unreachable right now, so nothing can be hunted.'
         : error.message;
-      if (!P.worldlineHunted) P.board('worldline', 'Server unreachable', 'error');
+      report('error', error.offline ? 'Server unreachable' : 'Could not load');
     });
   }
+
+  firstChunk().then(function (d) {
+    var spent = d.runs.reduce(function (sum, run) { return sum + run.elapsed_ms; }, 0);
+    report('early', d.first_failure != null
+      ? 'Broke at <span class="bad">seed ' + P.num(d.first_failure) + '</span>, found in ' + P.ms(spent)
+      : P.num(d.tried) + ' timelines in ' + P.ms(spent) + ', none broke yet');
+  }, function (error) {
+    report('error', error.offline ? 'Server unreachable' : 'Hunt failed');
+  });
 
   P.onVisible(demo, init, '600px 0px');
 })();

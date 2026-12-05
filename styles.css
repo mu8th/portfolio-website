@@ -156,8 +156,6 @@ h1, h2, h3, h4 { font-weight: 800; line-height: 1.05; letter-spacing: -0.018em; 
 .btn-primary { background: var(--fg); border-color: var(--fg); color: var(--bg); }
 .btn-primary:hover { background: var(--fg); border-color: var(--fg); opacity: 0.88; }
 .btn-run { border-color: var(--fg); }
-.btn-warn { border-color: var(--warn); color: var(--warn); }
-.btn-warn:hover { background: var(--tint-warn); border-color: var(--warn); }
 .btn-small { min-height: 2.25rem; padding: 0.35rem 0.8rem; font-size: 0.88rem; }
 .btn[disabled], .btn[aria-busy="true"], .btn[aria-disabled="true"] { opacity: 0.45; cursor: not-allowed; }
 .btn[aria-busy="true"] { cursor: progress; }
@@ -231,87 +229,39 @@ h1, h2, h3, h4 { font-weight: 800; line-height: 1.05; letter-spacing: -0.018em; 
 
 /* ── Hero ───────────────────────────────────────────────────────────── */
 
-.hero { position: relative; min-height: 100vh; min-height: 100svh; display: grid; }
+/* The strands fill the whole hero behind the copy. */
+.hero { position: relative; isolation: isolate; min-height: 100vh; min-height: 100svh; display: grid; overflow: hidden; }
+.hero-art { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; display: block; }
 .hero-inner {
-  display: grid; gap: clamp(1.5rem, 4vh, 2.5rem) 3rem;
-  padding-top: 5.5rem; padding-bottom: clamp(1.25rem, 3vh, 2rem);
+  display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 2rem;
+  padding-top: 6rem; padding-bottom: clamp(1.25rem, 3vh, 2rem);
 }
-@media (min-width: 980px) {
-  .hero-inner { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; align-items: center; }
-  .hero .cluster { grid-column: 1 / -1; }
-}
-@media (max-width: 979px) {
-  .hero { min-height: 0; }
-  .hero-visual { order: -1; }
-}
+.hero-copy { align-self: center; max-width: 56rem; }
 .hero h1 {
   font-stretch: 116%; font-weight: 780; letter-spacing: -0.026em; line-height: 1;
-  font-size: clamp(2.15rem, 5.6vw, 3.4rem);
+  font-size: clamp(2.3rem, 4.3vw, 4.1rem);
   text-wrap: balance;
+  text-shadow: 0 0 40px var(--page), 0 0 12px var(--page);
 }
-@media (min-width: 980px) { .hero h1 { font-size: clamp(2.2rem, 3.05vw, 3.6rem); } }
 @media (min-width: 760px) { .hero h1 span { display: block; } }
-.hero-intro { margin-top: 1.4rem; color: var(--fg-2); font-size: clamp(1rem, 1.25vw, 1.15rem); max-width: 35rem; }
-.hero-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1.6rem; }
-
-/* The console for the live cluster: what it is, what to do to it, how it is doing. */
-.cluster {
-  display: grid; gap: 0.9rem 2.5rem; align-items: end;
-  padding: 1.1rem 0 0;
-  border-top: 1px solid var(--rule-2);
+.hero-intro {
+  margin-top: 1.5rem; color: var(--fg-2); font-size: clamp(1rem, 1.25vw, 1.15rem); max-width: 36rem;
+  text-shadow: 0 0 18px var(--page);
 }
-@media (min-width: 980px) {
-  .cluster { grid-template-columns: minmax(0, 1fr) auto; }
-  .cluster-foot { justify-content: flex-end; }
+.hero-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1.7rem; }
+.hero-actions .btn:not(.btn-primary) { background: rgba(16, 21, 47, 0.55); }
+.hero-note {
+  justify-self: end; max-width: 31rem; text-align: right;
+  color: var(--fg-3); font-size: 0.84rem; line-height: 1.5;
+  text-shadow: 0 0 14px var(--page), 0 0 4px var(--page);
 }
-.cluster h2 { font-stretch: 125%; font-size: 1.2rem; letter-spacing: -0.014em; }
-.cluster-lead { margin-top: 0.4rem; color: var(--fg-2); font-size: 0.93rem; line-height: 1.45; max-width: 44rem; }
-.cluster-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-.cluster-actions .btn { min-height: 2.5rem; padding: 0.4rem 0.9rem; font-size: 0.9rem; }
-.readout { display: flex; flex-wrap: wrap; gap: 0.5rem 2.25rem; font-size: 0.92rem; font-variant-numeric: tabular-nums; }
-.readout dt { color: var(--fg-3); font-size: 0.82rem; }
-.readout dd { font-weight: 680; min-width: 6.5rem; }
-.readout dd.is-good { color: var(--pass); }
-.readout dd.is-bad { color: var(--fail); }
-.readout dd.is-warn { color: var(--warn); }
-.cluster-foot { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.4rem 1.5rem; color: var(--fg-3); font-size: 0.84rem; }
-.cluster-links { display: inline-flex; gap: 1.1rem; }
-.cluster-foot .link-btn { font-size: 0.84rem; color: var(--fg-2); }
-
-/* The cluster: a canvas with a button over each server, and a caption that
-   says what just happened and what the marks mean. */
-.hero-visual { margin: 0; }
-.hero-stage { position: relative; height: clamp(19rem, 46vh, 31rem); }
-.hero-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-.hero-labels { position: absolute; inset: 0; pointer-events: none; }
-.node {
-  position: absolute; left: 0; top: 0;
-  display: grid; place-items: center; width: 3.2rem; height: 3.2rem; margin: -1.6rem 0 0 -1.6rem;
-  border: 0; border-radius: 50%; background: transparent; color: var(--fg);
-  font-size: 0.84rem; font-weight: 700; font-variant-numeric: tabular-nums;
-  pointer-events: auto; will-change: transform;
+.hero-note em { font-style: normal; color: var(--red); }
+.hero-note a { color: var(--fg-2); white-space: nowrap; }
+@media (max-width: 899px) {
+  .hero-inner { padding-top: 5rem; grid-template-rows: auto minmax(9rem, 1fr) auto; }
+  .hero-copy { align-self: start; }
+  .hero-note { justify-self: start; text-align: left; grid-row: 3; }
 }
-.node span { transform: translateY(1.9rem); white-space: nowrap; text-shadow: 0 0 6px var(--page), 0 0 2px var(--page); }
-.node[data-state="leader"] span { color: #fff; }
-.node[data-state="candidate"] span, .node[data-state="down"] span { color: var(--amber); }
-.node:hover span { text-decoration: underline; }
-.client-tag { position: absolute; left: 0; top: 0; color: var(--fg-3); font-size: 0.78rem; font-weight: 600; white-space: nowrap; }
-
-.hero-caption { margin-top: 0.4rem; text-align: center; }
-.hero-story { list-style: none; padding: 0; min-height: 4.1rem; display: grid; align-content: start; gap: 0.1rem; }
-.hero-story li { color: var(--fg-3); font-size: 0.9rem; line-height: 1.4; }
-.hero-story li:first-child { color: var(--fg); font-size: 1rem; font-weight: 620; }
-.hero-story li.is-fault { color: var(--warn); }
-.hero-story li:first-child.is-fault { color: var(--warn); }
-.hero-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.35rem 1.1rem; margin-top: 0.8rem; color: var(--fg-2); font-size: 0.82rem; }
-.lg { display: inline-flex; align-items: center; gap: 0.4rem; }
-.lg::before { content: ''; width: 0.55rem; height: 0.55rem; border-radius: 50%; flex: none; }
-.lg-beat::before { background: var(--ice); box-shadow: 0 0 6px var(--ice); }
-.lg-vote::before { background: var(--amber); box-shadow: 0 0 6px var(--amber); }
-.lg-client::before { background: #fff; box-shadow: 0 0 6px #fff; }
-.lg-ack::before { background: transparent; box-shadow: inset 0 0 0 2px var(--green); }
-.lg-lost::before { content: '×'; width: auto; height: auto; border-radius: 0; color: var(--amber); font-weight: 800; font-size: 1.05rem; line-height: 0.6; }
-.hero-time { margin-top: 0.45rem; color: var(--fg-3); font-size: 0.8rem; }
 
 /* ── Sections ───────────────────────────────────────────────────────── */
 
@@ -531,6 +481,6 @@ h1, h2, h3, h4 { font-weight: 800; line-height: 1.05; letter-spacing: -0.018em; 
 .footer-inner a { color: var(--fg-2); }
 
 @media print {
-  .site-header, .demo, .about-demo, .hero-canvas, .hero-labels, .cluster, .index { display: none; }
+  .site-header, .demo, .about-demo, .hero-art, .hero-note { display: none; }
   body { background: #fff; color: #000; }
 }

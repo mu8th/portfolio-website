@@ -276,6 +276,11 @@
     this.atten = 0;
     this.lines = new Lines();
     this.sprites = new Sprites();
+    // Optional: drawExtra(gl, stage) draws more geometry into the glowing
+    // scene after the lines and sprites; onInit(gl, stage) creates its GL
+    // objects, and runs again if the context is lost and restored.
+    this.drawExtra = options.drawExtra || null;
+    this.onInit = options.onInit || null;
     this.viewProj = new Float32Array(16);
     this._view = new Float32Array(16);
     this._proj = new Float32Array(16);
@@ -319,6 +324,12 @@
     this.width = 0;
     this.ok = true;
     this.resize();
+    if (this.onInit) {
+      try { this.onInit(gl, this); } catch (error) {
+        if (window.console) console.warn('Stage: setup of extra geometry failed', error);
+        this.ok = false;
+      }
+    }
   };
 
   Stage.prototype._setup = function (batch, cornerOffset, layout) {
@@ -454,6 +465,7 @@
     gl.blendFunc(gl.ONE, gl.ONE);
     this._draw(this.pLine, this.lines);
     this._draw(this.pSprite, this.sprites);
+    if (this.drawExtra) this.drawExtra(gl, this);
     gl.disable(gl.BLEND);
     gl.bindVertexArray(this.emptyVao);
 
@@ -485,6 +497,8 @@
   };
 
   P.Stage = Stage;
+  // Compile and link a shader pair: program(gl, vertexSource, fragmentSource, uniformNames).
+  P.Stage.program = program;
   P.stageSupported = function () {
     try { return !!document.createElement('canvas').getContext('webgl2'); } catch (e) { return false; }
   };
