@@ -10,7 +10,7 @@ five-node Raft cluster under crashes and partitions, computed by
 [WorldLine](https://github.com/mu8th/worldline), and it bends wherever that
 run's cluster changed leader. One strand is red: a run with a planted bug,
 which snaps where the bug broke the cluster. The WorldLine section further down
-hunts for that bug live, shrinks the failing run and replays it.
+hunts for a planted bug live and shows the failing run, cut down to what causes it.
 
 ## How it is built
 
@@ -21,7 +21,6 @@ page and the demo API on one origin; in production Caddy sits in front of it.
 ```
 index.html, styles.css, script.js   the page, the design system, shared helpers
 assets/gl-stage.js                  a small WebGL2 renderer for glowing line work
-assets/prism.js                     a WorldLine trace drawn as a space-time diagram (the replay)
 assets/hero-art.js                  the hero's strands of light, one per simulated run, drawn on the GPU
 assets/hero.js                      the hero: its data, layout, pointer and motion
 assets/demo-*.js, demo-*.css        one file pair per demo

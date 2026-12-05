@@ -1,11 +1,12 @@
-/* WorldLine demo: hunt for the timeline in which a planted Raft bug breaks the
-   cluster, shrink that timeline to the few events that matter, and replay it.
+/* WorldLine demo: hunt for a timeline in which a planted Raft bug breaks the
+   cluster, then show that timeline cut down to what causes it.
 
    Everything drawn here comes from the simulator on the server, through
-   /api/worldline/*: each row of the hunt is one real run (one seed), each step
-   of the shrink is one of the shrinker's real attempts, and the replay is the
-   trace of the smallest failing run it found. Rows appear at the pace the
-   server computed them, one chunk behind. */
+   /api/worldline/*. Each row of the hunt is one real run (one seed), shown at
+   the pace the server computed it. The timeline under it is the smallest
+   failing run the shrinker found: the servers over time, the faults that hit
+   them, and the two moments that make it a failure, numbered and said in
+   words. */
 (function () {
   'use strict';
   var P = window.Portfolio;
@@ -15,24 +16,31 @@
   var C = P.color;
   var $ = function (sel) { return demo.querySelector(sel); };
   var el = {
-    bugs: $('[data-wl-bugs]'), rule: $('[data-wl-rule]'), go: $('[data-wl-hunt]'),
-    huntSay: $('[data-wl-hunt-say]'), huntCanvas: $('[data-wl-hunt-canvas]'),
-    shrink: $('[data-wl-shrink]'), shrinkSay: $('[data-wl-shrink-say]'), shrinkCanvas: $('[data-wl-shrink-canvas]'),
-    plan: $('[data-wl-plan]'),
-    replay: $('[data-wl-replay]'), replaySay: $('[data-wl-replay-say]'), replayCanvas: $('[data-wl-replay-canvas]'),
-    lanes: $('[data-wl-lanes]'), axis: $('[data-wl-axis]'), play: $('[data-wl-play]'),
-    time: $('[data-wl-time]'), timeLabel: $('[data-wl-time-label]'), zoom: $('.wl-zoom'),
-    story: $('[data-wl-story]'), verdict: $('[data-wl-verdict]'),
+    bug: $('[data-wl-bug]'), go: $('[data-wl-go]'), plain: $('[data-wl-plain]'),
+    huntCanvas: $('[data-wl-hunt-canvas]'), sum: $('[data-wl-sum]'),
+    result: $('[data-wl-result]'), verdict: $('[data-wl-verdict]'),
+    timeCanvas: $('[data-wl-time-canvas]'), moments: $('[data-wl-moments]'),
+    proof: $('[data-wl-proof]'), whyBox: $('[data-wl-why-box]'), why: $('[data-wl-why]'),
+    legendDown: $('.lg-down'), legendNet: $('.lg-net'),
   };
-  function tally(key, text) { var d = demo.querySelector('[data-wl-t="' + key + '"]'); if (d) d.textContent = text; }
-  function shrinkTally(key, text) { var d = demo.querySelector('[data-wl-s="' + key + '"]'); if (d) d.textContent = text; }
 
-  // Bugs in the order the menu lists them; the first is hunted automatically.
-  var ORDER = ['raft-ack-before-fsync', 'raft-vote-without-log-check', 'raft-truncate-on-append',
-    'raft-commit-any-term', 'raft-stale-read', 'raft-no-dedup', 'raft'];
-  var NO_BUG_SEEDS = 400;   // the correct implementation is hunted over this many seeds
+  // The menu, in order; the first is hunted when the demo comes into view.
+  var ORDER = ['raft-ack-before-fsync', 'raft-stale-read', 'raft-no-dedup', 'raft-vote-without-log-check',
+    'raft-truncate-on-append', 'raft-commit-any-term', 'raft'];
+  // What each bug does, in plain words, under the bug's own title.
+  var PLAIN = {
+    'raft-ack-before-fsync': 'A server tells the leader an entry is saved before the entry has reached its disk.',
+    'raft-stale-read': 'A leader answers reads from its own copy of the data, without checking that it is still the leader.',
+    'raft-no-dedup': 'When a client retries a request, the cluster can carry it out twice.',
+    'raft-vote-without-log-check': 'A server votes for any candidate, even one whose log is missing entries the voter holds.',
+    'raft-truncate-on-append': 'A follower cuts its log back to fit every message from the leader, even a late, outdated one.',
+    'raft-commit-any-term': 'A new leader treats an old entry as committed as soon as most servers hold a copy.',
+    raft: 'The correct implementation, under the same crashes and network faults. Nothing should break.',
+  };
+  var NO_BUG_SEEDS = 400;   // the correct implementation is hunted this many seeds at a time
   var MAX_SEEDS = 3000;     // a planted bug is hunted until found, or this many seeds
   var CHUNK = { count: 300, time_budget_ms: 1100 };
+  var SWEEP_MS = 1800;      // how long the failing timeline takes to draw itself
 
   var state = {
     scenarios: {}, choice: null, epoch: 0, phase: 'idle',
@@ -62,13 +70,21 @@
 
   /* ── Formatting ────────────────────────────────────────────────────── */
 
-  function at(us) { return (us / 1000).toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' ms'; }
+  // A moment in a run: "870 ms" or "1.31 s".
+  function moment(us) { return us >= 1e6 ? P.num(us / 1e6, 2) + ' s' : P.num(us / 1000) + ' ms'; }
+  // An amount of simulated time.
   function seconds(us) {
     var s = us / 1e6;
     if (s < 120) return P.num(s, 1) + ' s';
     if (s < 7200) return P.num(s / 60, 1) + ' min';
     return P.num(s / 3600, 1) + ' h';
   }
+  function ordinal(n) {
+    var tens = n % 100, ones = n % 10;
+    var suffix = tens > 10 && tens < 14 ? 'th' : ones === 1 ? 'st' : ones === 2 ? 'nd' : ones === 3 ? 'rd' : 'th';
+    return P.num(n) + suffix;
+  }
+  function plural(n, one, many) { return P.num(n) + ' ' + (n === 1 ? one : many || one + 's'); }
   function nameOf(run, pid) {
     var procs = (run && run.procs) || [];
     for (var i = 0; i < procs.length; i++) if (procs[i].id === pid) return procs[i].name;
@@ -78,39 +94,58 @@
   /* ── Choosing a bug ────────────────────────────────────────────────── */
 
   function buildMenu() {
-    el.bugs.replaceChildren();
+    el.bug.replaceChildren();
     ORDER.forEach(function (name) {
       var s = state.scenarios[name];
       if (!s) return;
-      var b = document.createElement('button');
-      b.type = 'button';
-      b.setAttribute('role', 'radio');
-      b.setAttribute('aria-checked', 'false');
-      b.setAttribute('data-scenario', name);
-      b.textContent = s.bug ? s.bug.title : 'No planted bug: the correct implementation';
-      b.addEventListener('click', function () { choose(name, true); });
-      el.bugs.appendChild(b);
+      var option = document.createElement('option');
+      option.value = name;
+      option.textContent = s.bug ? s.bug.title : 'No planted bug: the correct implementation';
+      el.bug.appendChild(option);
     });
-    P.radioKeys(el.bugs);
+    el.bug.disabled = false;
   }
 
-  function choose(name, byHand) {
-    if (state.choice === name && byHand) return;
+  function choose(name) {
     state.choice = name;
-    var s = state.scenarios[name];
-    P.pressed(el.bugs, '[role="radio"]', el.bugs.querySelector('[data-scenario="' + name + '"]'));
-    el.bugs.querySelectorAll('[role="radio"]').forEach(function (b) {
-      b.tabIndex = b.getAttribute('data-scenario') === name ? 0 : -1;
-    });
-    el.rule.textContent = s.bug
-      ? 'The rule it breaks: ' + s.bug.rule
-      : 'With no bug planted, the same faults and the same checks must find nothing.';
+    el.bug.value = name;
+    el.plain.textContent = PLAIN[name] || (state.scenarios[name].bug ? state.scenarios[name].bug.rule : '');
     stop();
-    reset();
-    el.go.textContent = 'Hunt for it';
-    el.go.disabled = false;
+    resetHunt();
+    hideResult();
+    state.phase = 'idle';
+    el.sum.textContent = 'Each row will be one simulated timeline of the cluster, with its own crashes and network faults.';
+    setButton();
     P.setStatus(demo, '', 'Ready');
   }
+
+  el.bug.addEventListener('change', function () {
+    choose(el.bug.value);
+    startHunt(false);
+  });
+
+  /* ── The button: one action for each state ─────────────────────────── */
+
+  function setButton() {
+    var label = { idle: 'Find it', hunting: 'Stop', shrinking: 'Stop', stopped: 'Keep looking', done: 'Keep looking' }[state.phase];
+    if (state.phase === 'done' && state.found) label = 'Find another';
+    el.go.textContent = label;
+    el.go.disabled = !state.choice;
+  }
+
+  el.go.addEventListener('click', function () {
+    if (state.phase === 'hunting' || state.phase === 'shrinking') {
+      stop();
+      // Runs received but not yet shown are dropped: carry on after the last one shown.
+      if (state.rows.length) state.nextSeed = state.rows[state.rows.length - 1].seed + 1;
+      state.phase = 'stopped';
+      setButton();
+      P.setStatus(demo, '', 'Stopped');
+      el.sum.textContent = 'Stopped after ' + plural(state.totals.runs, 'timeline') + '.';
+      return;
+    }
+    startHunt(state.phase !== 'idle');
+  });
 
   /* ── The hunt ──────────────────────────────────────────────────────── */
 
@@ -190,33 +225,44 @@
     }
   }
 
+  // The box is as tall as its first rows need, up to a limit; past that the rows get thinner.
+  function fitHunt() {
+    var height = Math.max(3, Math.min(6, state.rows.length)) * LAYOUTS[0][1];
+    var css = height + 'px';
+    if (el.huntCanvas.style.height !== css) el.huntCanvas.style.height = css;
+  }
+
   function resetHunt() {
     state.rows = []; state.queue = []; state.nextSeed = 0; state.found = null;
-    state.totals = { runs: 0, failed: 0, virtual: 0, messages: 0, computeMs: 0 };
-    updateTally();
+    state.totals = { runs: 0, failed: 0, virtual: 0, computeMs: 0 };
+    fitHunt();
     huntView.redraw();
-    el.huntCanvas.setAttribute('aria-label', 'No runs yet.');
+    el.huntCanvas.setAttribute('aria-label', 'No timelines yet.');
   }
 
-  function updateTally() {
+  function tally() {
     var t = state.totals;
-    tally('runs', P.num(t.runs));
-    tally('failed', P.num(t.failed));
-    tally('virtual', seconds(t.virtual));
-    tally('messages', P.num(t.messages));
+    return plural(t.runs, 'timeline') + ' tried, ' + seconds(t.virtual) + ' of cluster time simulated in ' +
+      P.num(t.computeMs / 1000, 1) + ' s on the server.';
   }
 
-  function startHunt(fromSeed) {
+  // keep: carry on from the seed after the last one tried, adding rows to
+  // the ones shown; otherwise start again from seed 0.
+  function startHunt(keep) {
     var name = state.choice;
     var scenario = state.scenarios[name];
-    reset();
+    if (!scenario) return;
+    stop();
+    if (!keep) resetHunt();
+    hideResult();
+    state.found = null;
+    state.queue = [];
     var epoch = state.epoch;
     state.phase = 'hunting';
-    state.nextSeed = fromSeed || 0;
-    el.go.textContent = 'Stop the hunt';
+    setButton();
     var limit = state.nextSeed + (scenario.bug ? MAX_SEEDS : NO_BUG_SEEDS);
     P.setStatus(demo, 'loading', 'Hunting');
-    el.huntSay.textContent = 'Running seeds on the server, in order from seed ' + P.num(state.nextSeed) + '.';
+    el.sum.textContent = 'Running timelines on the server, from seed ' + P.num(state.nextSeed) + '.';
     revealLoop(epoch);
 
     function step() {
@@ -233,10 +279,10 @@
         state.nextSeed += d.tried;
         d.runs.forEach(function (run) {
           state.queue.push({
-            seed: run.seed, ok: run.ok, kind: run.kind, title: run.title,
+            seed: run.seed, ok: run.ok, title: run.title,
             leaders: (run.summary && run.summary.leaders) || [],
             end: run.stats.virtual_us / 1000, duration: scenario.duration_us / 1000,
-            virtual: run.stats.virtual_us, messages: run.stats.messages, ms: run.elapsed_ms,
+            virtual: run.stats.virtual_us, ms: run.elapsed_ms,
           });
         });
         if (d.first_failure != null || state.nextSeed >= limit) state.queue.push({ done: true, failed: d.first_failure != null });
@@ -278,473 +324,416 @@
 
   function addRow(row) {
     var t = state.totals;
-    t.runs++; t.virtual += row.virtual; t.messages += row.messages; t.computeMs += row.ms;
+    t.runs++; t.virtual += row.virtual; t.computeMs += row.ms;
     if (!row.ok) { t.failed++; state.found = row; }
     state.rows.push(row);
+    fitHunt();
     // Draw just the new row, unless it needs a denser layout or a new page.
     var at = pageOf(state.rows.length), layout = layoutFor(at.onPage);
     if (at.page !== hunt.page || layout[0] !== hunt.cols || layout[1] !== hunt.pitch) huntView.redraw();
     else drawRow(at.onPage - 1, row);
-    updateTally();
+    el.sum.textContent = tally();
     P.setStatus(demo, 'loading', 'Hunting: seed ' + P.num(row.seed));
   }
 
   function huntDone(failed) {
     var t = state.totals;
-    var perSecond = t.computeMs ? t.runs / (t.computeMs / 1000) : 0;
-    var pace = P.num(t.runs) + ' timelines in ' + P.num(t.computeMs / 1000, 1) + ' s of server time, ' +
-      P.num(perSecond) + ' per second.';
     if (!failed) {
       state.phase = 'done';
-      el.go.textContent = 'Hunt for it';
+      setButton();
       var scenario = state.scenarios[state.choice];
-      el.huntSay.textContent = scenario.bug
-        ? 'No run broke in the first ' + P.num(t.runs) + ' seeds. ' + pace
-        : 'Not one of ' + P.num(t.runs) + ' timelines broke. The same kinds of faults that expose the planted bugs hit each of them, and every check held. ' + pace;
-      el.huntCanvas.setAttribute('aria-label', P.num(t.runs) + ' runs, none broke.');
-      P.setStatus(demo, 'live', P.num(t.runs) + ' timelines, none broke');
-      report('final', P.num(t.runs) + ' timelines of the correct cluster: <span class="good">0 broke</span>');
+      el.sum.textContent = scenario.bug
+        ? 'No timeline broke in ' + plural(t.runs, 'try', 'tries') + '. ' + tally()
+        : 'Not one of ' + plural(t.runs, 'timeline') + ' broke. The same kinds of crashes and network faults ' +
+          'that expose the planted bugs hit every one, and every check held. ' + tally();
+      el.huntCanvas.setAttribute('aria-label', plural(t.runs, 'timeline') + ', none broke.');
+      P.setStatus(demo, 'live', plural(t.runs, 'timeline') + ', none broke');
+      if (!scenario.bug) report('final', plural(t.runs, 'timeline') + ' of the correct cluster: <span class="good">0 broke</span>');
       return;
     }
     var row = state.found;
-    el.huntSay.textContent = 'Seed ' + P.num(row.seed) + ' broke ' + at(row.end * 1000) + ' into its run: ' + row.title + '. ' + pace;
-    el.huntCanvas.setAttribute('aria-label', P.num(t.runs) + ' runs; seed ' + row.seed + ' broke: ' + row.title);
-    P.setStatus(demo, 'loading', 'Found it at seed ' + P.num(row.seed) + '; shrinking');
+    el.huntCanvas.setAttribute('aria-label', plural(t.runs, 'timeline') + '; seed ' + row.seed + ' broke.');
+    el.sum.textContent = 'Found it on the ' + ordinal(row.seed + 1) + ' timeline. Cutting it down to what causes it…';
+    P.setStatus(demo, 'loading', 'Found it; cutting it down');
     startShrink(row);
   }
 
   function huntFailed(error) {
-    state.phase = 'idle';
-    el.go.textContent = 'Hunt for it';
+    state.phase = state.rows.length ? 'stopped' : 'idle';
+    setButton();
     P.failStatus(demo, error, 'The hunt stopped');
-    el.huntSay.textContent = error.offline
-      ? 'The demo server is unreachable right now, so there are no runs to show.'
+    el.sum.textContent = error.offline
+      ? 'The demo server is unreachable right now, so there are no timelines to show.'
       : error.message;
-  }
-
-  /* ── The shrink ────────────────────────────────────────────────────── */
-
-  var shrinkData = null, shrinkKept = null, shrinkTrying = null;
-
-  var shrinkView = P.canvas2d(el.shrinkCanvas, function (ctx, w, h) {
-    if (shrinkData) drawPlan(ctx, w, h);
-  });
-
-  function startShrink(row) {
-    var epoch = state.epoch;
-    state.phase = 'shrinking';
-    el.shrink.hidden = false;
-    el.shrinkSay.textContent = 'Seed ' + P.num(row.seed) + ' fixes every message delay. The shrinker keeps it, and deletes faults and client operations one group at a time, keeping each deletion after which the run still breaks the same way.';
-    ['faults', 'ops', 'runs', 'time'].forEach(function (k) { shrinkTally(k, '…'); });
-    el.plan.replaceChildren();
-    P.post('/api/worldline/shrink', {
-      scenario: state.choice, seed: row.seed, max_runs: 400, time_budget_ms: 8000,
-    }, { timeout: 40000 }).then(function (d) {
-      if (epoch !== state.epoch) return;
-      shrinkData = d;
-      playShrink(d, epoch);
-    }, function (error) {
-      if (epoch !== state.epoch) return;
-      state.phase = 'done';
-      el.go.textContent = 'Find the next one';
-      P.failStatus(demo, error, 'Shrinking failed');
-      el.shrinkSay.textContent = error.offline ? 'The demo server is unreachable right now.' : error.message;
-    });
-  }
-
-  function playShrink(d, epoch) {
-    var original = d.original;
-    shrinkKept = { faults: original.faults.map(function () { return true; }), ops: original.ops.map(function () { return true; }), duration: original.duration_us };
-    var steps = d.steps, i = 0;
-    var delay = Math.max(10, Math.min(90, 2600 / Math.max(1, steps.length)));
-    function tick() {
-      if (epoch !== state.epoch) return;
-      if (i > 0) settle(steps[i - 1]);
-      if (i >= steps.length || P.reducedMotion) {
-        while (i < steps.length) settle(steps[i++]);
-        shrinkTrying = null;
-        shrinkView.redraw();
-        shrinkDone(d);
-        return;
-      }
-      shrinkTrying = steps[i++];
-      shrinkTally('runs', P.num(i + 1));
-      shrinkView.redraw();
-      setTimeout(tick, delay);
-    }
-    shrinkTally('faults', P.num(original.faults.length));
-    shrinkTally('ops', P.num(original.ops.length));
-    tick();
-  }
-
-  function settle(step) {
-    if (!step.reproduced) return;
-    step.removed_faults.forEach(function (j) { shrinkKept.faults[j] = false; });
-    step.removed_ops.forEach(function (j) { shrinkKept.ops[j] = false; });
-    shrinkKept.duration = step.duration_us;
-    shrinkTally('faults', P.num(shrinkData.original.faults.length) + ' → ' + P.num(step.faults_left));
-    shrinkTally('ops', P.num(shrinkData.original.ops.length) + ' → ' + P.num(step.ops_left));
-  }
-
-  function drawPlan(ctx, w, h) {
-    var original = shrinkData.original;
-    var clients = 0;
-    original.ops.forEach(function (op) { clients = Math.max(clients, op[1] + 1); });
-    var left = 34, right = 8, top = 6;
-    var faultLane = 26, laneH = Math.max(10, Math.min(18, (h - top - faultLane - 22) / Math.max(1, clients)));
-    var span = original.duration_us, sx = (w - left - right) / span;
-    var x = function (us) { return left + us * sx; };
-    var trying = shrinkTrying, tryF = {}, tryO = {};
-    if (trying) {
-      trying.removed_faults.forEach(function (j) { tryF[j] = true; });
-      trying.removed_ops.forEach(function (j) { tryO[j] = true; });
-    }
-    // Lane labels and guides.
-    ctx.font = '600 11px Archivo, system-ui, sans-serif';
-    ctx.fillStyle = C.dim;
-    ctx.textBaseline = 'middle';
-    ctx.fillText('faults', 0, top + faultLane / 2);
-    for (var c = 0; c < clients; c++) {
-      var ly = top + faultLane + c * laneH + laneH / 2;
-      ctx.fillStyle = C.dim;
-      ctx.fillText('c' + (c + 1), 0, ly);
-      ctx.fillStyle = C.rule;
-      ctx.fillRect(left, Math.round(ly), w - left - right, 1);
-    }
-    // Faults: an injected fault is amber; what the shrinker removed is a ghost.
-    original.faults.forEach(function (f, j) {
-      var alpha = tryF[j] ? 0.35 : shrinkKept.faults[j] ? 1 : 0.1;
-      // A crash, isolation, partition or burst of loss may carry its length as its second argument.
-      var fx = x(f[0]), cy = top + faultLane / 2;
-      var length = f[1] === 'heal' || f[1] === 'restart' || f[1] === 'latency' ? null : f[3];
-      ctx.globalAlpha = alpha;
-      if (length) {
-        ctx.fillStyle = 'rgba(255,165,61,0.28)';
-        ctx.fillRect(fx, cy - 5, Math.max(2, length * sx), 10);
-      }
-      ctx.strokeStyle = C.amber; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.moveTo(fx - 4, cy - 4); ctx.lineTo(fx + 4, cy + 4); ctx.moveTo(fx - 4, cy + 4); ctx.lineTo(fx + 4, cy - 4); ctx.stroke();
-      if (tryF[j]) { ctx.globalAlpha = 1; ctx.strokeStyle = C.trace; ctx.lineWidth = 1; ctx.strokeRect(fx - 7, cy - 7, 14, 14); }
-    });
-    // Client operations: writes bright, reads dim.
-    original.ops.forEach(function (op, j) {
-      var alpha = tryO[j] ? 0.35 : shrinkKept.ops[j] ? 1 : 0.1;
-      var ox = x(op[0]), oy = top + faultLane + op[1] * laneH + laneH / 2;
-      ctx.globalAlpha = alpha;
-      ctx.fillStyle = op[2] === 'get' ? C.ice : C.trace;
-      ctx.fillRect(ox - 1, oy - laneH * 0.34, op[2] === 'get' ? 1.5 : 2.5, laneH * 0.68);
-      if (tryO[j]) { ctx.globalAlpha = 1; ctx.strokeStyle = C.trace; ctx.lineWidth = 1; ctx.strokeRect(ox - 4, oy - laneH * 0.45, 8, laneH * 0.9); }
-    });
-    ctx.globalAlpha = 1;
-    // The run's end: where the shrinker cut it.
-    if (shrinkKept.duration < span) {
-      var cx = x(shrinkKept.duration);
-      ctx.fillStyle = 'rgba(6,9,25,0.72)';
-      ctx.fillRect(cx, 0, w - right - cx, h - 20);
-      ctx.fillStyle = C.ice;
-      ctx.fillRect(cx, 0, 1, h - 20);
-    }
-    // Time axis.
-    ctx.fillStyle = C.dim;
-    ctx.textBaseline = 'alphabetic';
-    var stepMs = niceStep(span / 1000, w < 560 ? 4 : 8);
-    for (var t = 0; t <= span / 1000 + 1e-9; t += stepMs) {
-      var tx = x(t * 1000);
-      ctx.fillRect(tx, h - 18, 1, 4);
-      ctx.textAlign = t === 0 ? 'left' : 'center';
-      ctx.fillText(formatMs(t), tx, h - 3);
-    }
-    ctx.textAlign = 'left';
-  }
-
-  function niceStep(rangeMs, count) {
-    var raw = rangeMs / Math.max(1, count), mag = Math.pow(10, Math.floor(Math.log10(raw)));
-    var unit = [1, 2, 5, 10].find(function (u) { return u * mag >= raw; });
-    return unit * mag;
-  }
-  function formatMs(ms) { return ms >= 1000 ? P.num(ms / 1000, 2) + ' s' : P.num(ms) + ' ms'; }
-
-  function shrinkDone(d) {
-    var minimal = d.minimal;
-    shrinkTally('faults', P.num(d.original.faults.length) + ' → ' + P.num(minimal.faults.length));
-    shrinkTally('ops', P.num(d.original.ops.length) + ' → ' + P.num(minimal.ops.length));
-    shrinkTally('runs', P.num(d.runs));
-    shrinkTally('time', P.num(d.elapsed_s, 1) + ' s');
-    el.plan.replaceChildren();
-    var items = [];
-    d.kept_faults.forEach(function (j) { items.push({ t: d.original.faults[j][0], text: d.fault_text[j], fault: true }); });
-    d.kept_ops.forEach(function (j) { items.push({ t: d.original.ops[j][0], text: d.op_text[j], fault: false }); });
-    items.sort(function (a, b) { return a.t - b.t; });
-    items.forEach(function (item) {
-      var li = document.createElement('li');
-      li.className = item.fault ? 'is-fault' : '';
-      li.innerHTML = '<span class="wl-when">' + at(item.t) + '</span><span>' + P.esc(item.text) + '</span>';
-      el.plan.appendChild(li);
-    });
-    if (!items.length) {
-      var none = document.createElement('li');
-      none.textContent = 'Nothing scheduled: timing alone breaks it.';
-      el.plan.appendChild(none);
-    }
-    el.shrinkSay.textContent = 'What is left is all it takes. Remove any one of these and the run no longer breaks this way.';
-    var original = d.original;
-    report('final', 'Broke at seed ' + P.num(d.seed) + ', shrunk to <span class="bad">' +
-      P.num(minimal.faults.length) + (minimal.faults.length === 1 ? ' fault' : ' faults') + ' and ' +
-      P.num(minimal.ops.length) + (minimal.ops.length === 1 ? ' operation' : ' operations') + '</span>');
-    showReplay(d, original);
-  }
-
-  /* ── The replay ────────────────────────────────────────────────────── */
-
-  var replay = { prism: null, run: null, zoom: 'end', playing: false, raf: 0, last: 0, visible: false, items: [] };
-
-  function involved(run) {
-    var v = run.violation, e = (v && v.evidence) || {}, pids = [];
-    ['nodes', 'leaders'].forEach(function (k) { if (Array.isArray(e[k])) pids = pids.concat(e[k]); });
-    ['leader', 'committed_by'].forEach(function (k) { if (typeof e[k] === 'number') pids.push(e[k]); });
-    if (Array.isArray(e.ops)) {
-      run.ops.forEach(function (op) { if (e.ops.indexOf(op[0]) >= 0) pids.push(op[1]); });
-    }
-    return pids.filter(function (p, i) { return pids.indexOf(p) === i; });
-  }
-
-  function showReplay(d) {
-    var run = d.run;
-    replay.run = run;
-    state.phase = 'done';
-    el.go.textContent = 'Find the next one';
-    el.replay.hidden = false;
-    var v = run.violation;
-    el.replaySay.textContent = 'The smallest failing run, message by message. Each line is one process through time; each slanted line is a message. Drag the slider to move through it.';
-    if (!replay.prism) {
-      replay.prism = new P.Prism(el.replayCanvas, { view: 'diagram', padLeft: 0.95 });
-      replay.prism.stage.exposure = 1.3;
-      P.whileVisible(el.replay, function (visible) { replay.visible = visible; kick(); });
-    }
-    var prism = replay.prism;
-    if (prism.ok) {
-      prism.load(run, 0);
-      prism.focus = involved(run);
-    } else {
-      el.replaySay.textContent = 'This browser cannot draw the diagram (WebGL 2 is unavailable). The events are listed below.';
-    }
-    buildLanes(run);
-    buildStory(run);
-    buildVerdict(d, run);
-    var end = v ? v.at_us / 1000 : run.end_us / 1000;
-    el.time.max = String(Math.round(run.end_us / 1000));
-    setZoom(run.end_us / 1000 > 700 ? 'end' : 'all');
-    setNow(end);
-    P.setStatus(demo, 'live', v ? 'Broke at seed ' + P.num(d.seed) + ', shrunk' : 'Shrunk');
-  }
-
-  function setZoom(which) {
-    replay.zoom = which;
-    var run = replay.run, end = run.end_us / 1000;
-    var vt = run.violation ? run.violation.at_us / 1000 : end;
-    var range = which === 'end' ? [Math.max(0, vt - 500), Math.min(end, vt + 40)] : [0, end];
-    if (range[1] - range[0] < 50) range = [Math.max(0, range[1] - 50), range[1]];
-    if (replay.prism) replay.prism.frameRange(range[0], range[1]);
-    el.zoom.querySelectorAll('[data-wl-zoom]').forEach(function (b) {
-      b.setAttribute('aria-pressed', b.getAttribute('data-wl-zoom') === which ? 'true' : 'false');
-    });
-    el.time.min = String(Math.floor(range[0]));
-    el.time.max = String(Math.ceil(range[1]));
-    if (replay.prism && (replay.prism.now < range[0] || replay.prism.now > range[1])) setNow(range[1]);
-    kick();
-  }
-
-  function setNow(ms) {
-    if (!replay.prism) return;
-    replay.prism.now = ms;
-    el.time.value = String(Math.round(ms));
-    el.timeLabel.textContent = at(ms * 1000);
-    markStory(ms);
-    kick();
-  }
-
-  function buildLanes(run) {
-    el.lanes.replaceChildren();
-    run.procs.forEach(function (proc) {
-      var label = document.createElement('span');
-      label.className = 'wl-lane';
-      label.setAttribute('data-pid', proc.id);
-      label.textContent = proc.name;
-      el.lanes.appendChild(label);
-    });
-  }
-
-  function placeOverlays() {
-    var prism = replay.prism, run = replay.run;
-    if (!prism || !prism.ok || !run) return;
-    var w0 = prism.window[0];
-    el.lanes.querySelectorAll('.wl-lane').forEach(function (label) {
-      var pid = Number(label.getAttribute('data-pid'));
-      var p = prism.locate(pid, w0);
-      if (!p) return;
-      label.style.transform = 'translate(0,' + (p[1] - 9).toFixed(1) + 'px)';
-      var slot = prism.model.slot[pid], s = prism.model.stateAt(slot, prism.now);
-      var role = s ? ['', 'candidate', 'leader', 'down', ''][s.state] : '';
-      var text = (run.procs[slot] ? run.procs[slot].name : '') + (role ? ' ' + role : '');
-      if (label.textContent !== text) label.textContent = text;
-      label.className = 'wl-lane' + (role === 'leader' ? ' is-leader' : role === 'down' || role === 'candidate' ? ' is-warn' : '');
-    });
-    // The time axis.
-    var w1 = prism.window[1], step = niceStep(w1 - w0, el.axis.clientWidth < 560 ? 4 : 8);
-    var html = '';
-    for (var t = Math.ceil(w0 / step) * step; t <= w1 + 1e-9; t += step) {
-      html += '<span style="transform:translateX(' + prism.timeToX(t).toFixed(1) + 'px) translateX(-50%)">' + formatMs(t) + '</span>';
-    }
-    if (el.axis._html !== html) { el.axis._html = html; el.axis.innerHTML = html; }
-  }
-
-  function buildStory(run) {
-    var items = [], told = {};
-    (run.notes || []).forEach(function (n) {
-      items.push({ t: n[0], who: nameOf(run, n[1]), text: n[2], cls: '' });
-      told[n[1] + ':' + n[0]] = true;
-    });
-    (run.lifecycle || []).forEach(function (l) {
-      // A node says what it found on disk when it restarts; that line says enough.
-      if (l[2] && told[l[1] + ':' + l[0]]) return;
-      items.push({ t: l[0], who: nameOf(run, l[1]), text: l[2] ? 'restarts' : 'crashes', cls: l[2] ? '' : 'is-fault' });
-    });
-    (run.network || []).forEach(function (n) {
-      var text = n[1] === 'partition' ? 'split into ' + n[2].map(function (g) { return g.map(function (p) { return nameOf(run, p); }).join(' '); }).join(' | ')
-        : n[1] === 'heal' ? 'healed'
-        : n[1] === 'netcfg' ? (n[2] ? 'drops ' + P.num(n[2] / 10000, 1) + '% of messages' : 'stops dropping messages')
-        : (n[1] === 'cut' ? 'cuts the link ' : 'restores the link ') + nameOf(run, n[2]) + ' to ' + nameOf(run, n[3]);
-      items.push({ t: n[0], who: 'network', text: text, cls: n[1] === 'heal' || (n[1] === 'netcfg' && !n[2]) ? '' : 'is-fault' });
-    });
-    if (run.violation) items.push({ t: run.violation.at_us, who: 'checker', text: run.violation.title, cls: 'is-broke' });
-    items.sort(function (a, b) { return a.t - b.t; });
-    replay.items = items;
-    el.story.replaceChildren();
-    items.forEach(function (item) {
-      var li = document.createElement('li');
-      li.className = item.cls;
-      var b = document.createElement('button');
-      b.type = 'button';
-      b.innerHTML = '<span class="wl-when">' + at(item.t) + '</span><span class="wl-who">' + P.esc(item.who) + '</span><span>' + P.esc(item.text) + '</span>';
-      b.addEventListener('click', function () {
-        var ms = item.t / 1000;
-        var prism = replay.prism;
-        if (prism && (ms < prism.window[0] || ms > prism.window[1])) setZoom('all');
-        stopPlaying();
-        setNow(ms);
-      });
-      li.appendChild(b);
-      el.story.appendChild(li);
-    });
-  }
-
-  function markStory(ms) {
-    var lis = el.story.children, current = -1;
-    for (var i = 0; i < replay.items.length; i++) {
-      var past = replay.items[i].t / 1000 <= ms + 1e-6;
-      lis[i].classList.toggle('is-future', !past);
-      if (past) current = i;
-    }
-    for (var j = 0; j < lis.length; j++) lis[j].classList.toggle('is-now', j === current);
-  }
-
-  function buildVerdict(d, run) {
-    var v = run.violation, bug = state.scenarios[state.choice].bug;
-    var html = '';
-    if (v) {
-      html += '<p class="wl-broke">' + P.esc(v.title) + '</p><p>' + P.esc(v.detail) + '</p>';
-    }
-    if (bug) {
-      html += '<h5>The planted bug</h5><p>' + P.esc(bug.title) + '. ' + P.esc(bug.rule) + '</p>' +
-        '<h5>The fix</h5><p>' + P.esc(bug.fix) + '</p>';
-    }
-    html += '<h5>Replay it anywhere</h5><p>Seed ' + P.num(d.seed) + ' with this schedule reproduces the run exactly: its trace hashes to <code class="wl-hash">' +
-      P.esc(run.fingerprint.slice(0, 16)) + '…</code> on every machine, every time.</p>';
-    el.verdict.innerHTML = html;
-  }
-
-  // Draw while the replay is on screen; continuously only while something moves.
-  function kick() {
-    if (!replay.prism || !replay.prism.ok || replay.raf) return;
-    replay.raf = requestAnimationFrame(frame);
-  }
-  function frame(time) {
-    replay.raf = 0;
-    var prism = replay.prism;
-    var dt = replay.last ? Math.min(0.1, (time - replay.last) / 1000) : 0.016;
-    replay.last = time;
-    // Room for the lane names left of the time axis: a larger share on a narrow screen.
-    prism.padLeft = el.replayCanvas.clientWidth < 600 ? 1.9 : 0.95;
-    if (replay.playing) {
-      var w = prism.window, speed = (w[1] - w[0]) / 7;   // the visible range in about 7 s
-      var end = replay.run.violation ? replay.run.violation.at_us / 1000 : w[1];
-      var next = Math.min(prism.now + dt * speed, Math.min(end, w[1]));
-      setNow(next);
-      if (next >= Math.min(end, w[1])) stopPlaying();
-    }
-    prism.render(dt);
-    placeOverlays();
-    var moving = replay.playing || prism.blend !== prism.view || (!P.reducedMotion && prism.model.violation);
-    if (replay.visible && moving) replay.raf = requestAnimationFrame(frame);
-    else replay.last = 0;
-  }
-
-  function stopPlaying() {
-    replay.playing = false;
-    el.play.textContent = 'Play';
-  }
-
-  el.play.addEventListener('click', function () {
-    if (!replay.prism) return;
-    if (replay.playing) { stopPlaying(); return; }
-    var w = replay.prism.window, end = replay.run.violation ? replay.run.violation.at_us / 1000 : w[1];
-    if (replay.prism.now >= Math.min(end, w[1]) - 1) setNow(w[0]);
-    replay.playing = true;
-    el.play.textContent = 'Pause';
-    kick();
-  });
-  el.time.addEventListener('input', function () { stopPlaying(); setNow(Number(el.time.value)); });
-  el.zoom.addEventListener('click', function (e) {
-    var b = e.target.closest('[data-wl-zoom]');
-    if (b && replay.run) setZoom(b.getAttribute('data-wl-zoom'));
-  });
-  if (window.ResizeObserver) new ResizeObserver(kick).observe(el.replayCanvas);
-
-  /* ── Wiring ────────────────────────────────────────────────────────── */
-
-  function reset() {
-    state.epoch++;
-    state.phase = 'idle';
-    resetHunt();
-    shrinkData = null;
-    el.shrink.hidden = true;
-    el.replay.hidden = true;
-    stopPlaying();
-    el.huntSay.textContent = 'Each row will be one complete run of the cluster: one seed, its own faults, its own timing. Light is a leader; dark is an election; red is the run that broke.';
   }
 
   function stop() {
     state.epoch++;
-    if (state.phase === 'hunting' || state.phase === 'shrinking') {
-      state.phase = 'idle';
-      P.setStatus(demo, '', 'Stopped');
-    }
+    state.queue = [];
   }
 
-  el.go.addEventListener('click', function () {
-    if (state.phase === 'hunting') {
-      stop();
-      el.go.textContent = 'Hunt for it';
-      el.huntSay.textContent = 'Stopped after ' + P.num(state.totals.runs) + ' timelines.';
-      return;
+  /* ── The shrink, and what it leaves ────────────────────────────────── */
+
+  function startShrink(row) {
+    var epoch = state.epoch;
+    state.phase = 'shrinking';
+    setButton();
+    P.post('/api/worldline/shrink', {
+      scenario: state.choice, seed: row.seed, max_runs: 400, time_budget_ms: 8000,
+    }, { timeout: 40000 }).then(function (d) {
+      if (epoch !== state.epoch) return;
+      showResult(d, row);
+    }, function (error) {
+      if (epoch !== state.epoch) return;
+      state.phase = 'done';
+      setButton();
+      P.failStatus(demo, error, 'Shrinking failed');
+      el.sum.textContent = 'Found it on the ' + ordinal(row.seed + 1) + ' timeline, but it could not be cut down: ' +
+        (error.offline ? 'the demo server is unreachable right now.' : error.message);
+    });
+  }
+
+  function hideResult() {
+    el.result.hidden = true;
+    chart.run = null;
+  }
+
+  function showResult(d, row) {
+    var run = d.run;
+    var told = tell(run);
+    state.phase = 'done';
+    setButton();
+    el.sum.textContent = tally();
+    el.verdict.textContent = 'Found it on the ' + ordinal(row.seed + 1) + ' timeline: ' + told.verdict;
+
+    el.moments.replaceChildren();
+    told.moments.forEach(function (m, i) {
+      var li = document.createElement('li');
+      if (m.broke) li.className = 'is-broke';
+      li.innerHTML = '<span class="wl-badge" aria-hidden="true">' + (i + 1) + '</span>' +
+        '<span class="wl-when">' + moment(m.t) + '</span><span>' + P.esc(m.text) + '</span>';
+      el.moments.appendChild(li);
+    });
+
+    var original = d.original, minimal = d.minimal;
+    el.proof.innerHTML = 'WorldLine cut this timeline down from ' + plural(original.faults.length, 'fault') + ' and ' +
+      plural(original.ops.length, 'client request') + ' to ' + P.num(minimal.faults.length) + ' and ' +
+      P.num(minimal.ops.length) + ', in ' + plural(d.runs, 'rerun') + '. It is seed ' + P.num(d.seed) +
+      ': replaying it gives the same trace, down to its hash <code class="wl-hash">' +
+      P.esc(run.fingerprint.slice(0, 12)) + '…</code>, on any machine.';
+
+    var bug = state.scenarios[state.choice].bug;
+    el.whyBox.hidden = !bug;
+    el.whyBox.open = false;
+    if (bug) {
+      el.why.innerHTML = '<p>The usual sequence, step by step. Servers and entry numbers vary from run to run.</p>' +
+        '<ol>' + bug.story.map(function (s) { return '<li>' + P.esc(s) + '</li>'; }).join('') + '</ol>' +
+        '<p><strong>The rule it breaks.</strong> ' + P.esc(bug.rule) + '</p>' +
+        '<p><strong>The fix.</strong> ' + P.esc(bug.fix) + '</p>';
     }
-    if (state.phase === 'done' && state.found) {
-      // The next failing timeline: carry on from the seed after this one.
-      startHunt(state.found.seed + 1);
-      return;
+
+    el.result.hidden = false;
+    el.timeCanvas.setAttribute('aria-label', 'The failing timeline: ' + told.moments.map(function (m, i) {
+      return (i + 1) + ', at ' + moment(m.t) + ': ' + m.text;
+    }).join(' '));
+    drawTimeline(run, told.moments);
+
+    P.setStatus(demo, 'live', 'Broke at seed ' + P.num(d.seed));
+    report('final', 'Broke at seed ' + P.num(d.seed) + ', shrunk to <span class="bad">' +
+      plural(minimal.faults.length, 'fault') + ' and ' + plural(minimal.ops.length, 'operation') + '</span>');
+  }
+
+  /* ── Saying what broke ─────────────────────────────────────────────── */
+
+  // The verdict, and the moments that make the run a failure, from the
+  // check's own evidence.
+  function tell(run) {
+    var v = run.violation, e = v.evidence || {};
+    if (v.kind === 'leader-completeness') {
+      var entry = e.entry ? e.entry.replace('->', '→') : 'entry ' + e.index;
+      return {
+        verdict: 'the cluster lost an entry it had committed.',
+        moments: [
+          { t: e.committed_us, lane: e.committed_by,
+            text: nameOf(run, e.committed_by) + ' commits ' + entry + '. Raft promises that every later leader holds it.' },
+          { t: e.elected_us, lane: e.leader, broke: true,
+            text: nameOf(run, e.leader) + ' is elected leader without it.' +
+              (e.held_term != null ? ' Its log holds a different entry in that place.' : '') },
+        ],
+      };
     }
-    startHunt(0);
+    if (v.kind === 'linearizability') {
+      var ops = (e.ops || []).map(function (id) { return opById(run, id); }).filter(Boolean);
+      ops.sort(function (a, b) { return doneAt(a) - doneAt(b); });
+      return {
+        verdict: 'clients were told things that cannot all be true.',
+        moments: ops.map(function (op, i) {
+          // Placed on the server that answered, when it answered.
+          var reply = replyTo(run, op);
+          return { t: reply ? reply[1] : doneAt(op), lane: reply ? reply[3] : null,
+            broke: i === ops.length - 1, text: opText(run, op, reply) };
+        }),
+      };
+    }
+    return { verdict: v.title + '.', moments: [{ t: v.at_us, lane: null, broke: true, text: v.detail || v.title }] };
+  }
+
+  // A client operation: [id, client, kind, key, arg, invoke_us, complete_us, outcome, result].
+  function opById(run, id) {
+    for (var i = 0; i < run.ops.length; i++) if (run.ops[i][0] === id) return run.ops[i];
+    return null;
+  }
+  function doneAt(op) { return op[6] >= 0 ? op[6] : op[5]; }
+  // The reply that completed an operation: the message, of
+  // [id, send_us, arrive_us, src, dst, label, tag, fate], that reached the
+  // client when the operation completed.
+  function replyTo(run, op) {
+    var label = (run.labels || []).indexOf('ClientReply');
+    if (label < 0 || op[6] < 0) return null;
+    for (var i = 0; i < run.messages.length; i++) {
+      var m = run.messages[i];
+      if (m[5] === label && m[4] === op[1] && m[2] === op[6]) return m;
+    }
+    return null;
+  }
+  function opText(run, op, reply) {
+    var who = nameOf(run, op[1]), kind = op[2], key = op[3], arg = op[4], result = op[8];
+    var by = reply ? nameOf(run, reply[3]) : null;
+    var what = kind === 'put' ? 'put ' + key + '=' + arg
+      : kind === 'cas' ? 'cas ' + key + ' ' + arg[0] + '→' + arg[1]
+      : kind + ' ' + key;
+    if (op[7] !== 'ok') return who + "'s " + what + ' gets no answer.';
+    if (kind === 'get') {
+      var value = result == null ? 'unset' : result;
+      return by ? by + ' tells ' + who + ' that ' + key + ' is ' + value + '.' : who + ' reads ' + key + ': it is ' + value + '.';
+    }
+    if (kind === 'cas') {
+      var how = result ? 'succeeded' : 'failed';
+      return by ? by + ' tells ' + who + ' its ' + what + ' ' + how + '.' : who + "'s " + what + ' ' + how + '.';
+    }
+    return by ? by + ' confirms ' + who + "'s " + what + '.' : who + "'s " + what + ' is confirmed.';
+  }
+
+  /* ── The failing timeline ──────────────────────────────────────────── */
+
+  var chart = { run: null, model: null, moments: [], start: 0 };
+  var LANE = 30, TOP = 30, BOTTOM = 22, LEFT = 30, RIGHT = 10;
+
+  var timeView = P.canvas2d(el.timeCanvas, function (ctx, w, h) {
+    if (chart.run) paintTimeline(ctx, w, h);
   });
+
+  // Start the drawing once the timeline is on screen, so it is seen.
+  var seen = 'IntersectionObserver' in window ? new IntersectionObserver(function (entries) {
+    if (entries[entries.length - 1].isIntersecting && chart.run && !chart.start) {
+      chart.start = performance.now();
+      timeView.redraw();
+    }
+  }, { threshold: 0.6 }) : null;
+  if (seen) seen.observe(el.timeCanvas);
+
+  function drawTimeline(run, moments) {
+    chart.run = run;
+    chart.model = model(run);
+    chart.moments = moments;
+    chart.start = 0;
+    el.timeCanvas.style.height = (TOP + chart.model.nodes.length * LANE + BOTTOM) + 'px';
+    var crashes = chart.model.nodes.some(function (p) { return chart.model.down[p.id].length; });
+    el.legendDown.hidden = !crashes;
+    el.legendNet.hidden = !(chart.model.cuts.length || chart.model.loss.length);
+    var box = el.timeCanvas.getBoundingClientRect();
+    if (!seen || P.reducedMotion || (box.top < window.innerHeight * 0.8 && box.bottom > 0)) chart.start = performance.now();
+    timeView.redraw();
+  }
+
+  // Each server's time down, time as leader, and the network faults, as intervals.
+  function model(run) {
+    var nodes = run.procs.filter(function (p) { return p.kind === 'node'; });
+    var end = run.end_us, tail = end + Math.max(end * 0.04, 20000);
+    var m = { nodes: nodes, end: tail, down: {}, leader: {}, cuts: [], loss: [] };
+    nodes.forEach(function (p) { m.down[p.id] = []; m.leader[p.id] = []; });
+    var crashed = {};
+    (run.lifecycle || []).forEach(function (l) {
+      if (!(l[1] in m.down)) return;
+      if (!l[2]) crashed[l[1]] = l[0];
+      else if (crashed[l[1]] != null) { m.down[l[1]].push([crashed[l[1]], l[0]]); delete crashed[l[1]]; }
+    });
+    Object.keys(crashed).forEach(function (pid) { m.down[pid].push([crashed[pid], tail]); });
+
+    var LEADER = (run.role_names || []).indexOf('leader'), since = {};
+    (run.roles || []).forEach(function (r) {
+      var pid = r[1];
+      if (!(pid in m.leader)) return;
+      if (r[2] === LEADER) { if (since[pid] == null) since[pid] = r[0]; }
+      else if (since[pid] != null) { m.leader[pid].push([since[pid], r[0]]); since[pid] = null; }
+    });
+    Object.keys(since).forEach(function (pid) { if (since[pid] != null) m.leader[pid].push([since[pid], tail]); });
+    // A crash ends a leadership even where the roles do not say so.
+    nodes.forEach(function (p) {
+      m.leader[p.id] = m.leader[p.id].map(function (iv) {
+        m.down[p.id].forEach(function (d) { if (d[0] >= iv[0] && d[0] < iv[1]) iv = [iv[0], d[0]]; });
+        return iv;
+      }).filter(function (iv) { return iv[1] > iv[0]; });
+    });
+
+    // A partition lasts until the next partition or heal; its smaller side is cut off.
+    var cut = null, loss = null;
+    (run.network || []).forEach(function (n) {
+      if (n[1] === 'partition' || n[1] === 'heal') {
+        if (cut) m.cuts.push([cut.t, n[0], cut.pids]);
+        cut = null;
+        if (n[1] === 'partition') {
+          var groups = n[2].slice().sort(function (a, b) { return a.length - b.length; });
+          cut = { t: n[0], pids: groups[0] };
+        }
+      } else if (n[1] === 'netcfg') {
+        if (loss) m.loss.push([loss.t, n[0], loss.rate]);
+        loss = n[2] > 0 ? { t: n[0], rate: n[2] / 1e6 } : null;
+      }
+    });
+    if (cut) m.cuts.push([cut.t, tail, cut.pids]);
+    if (loss) m.loss.push([loss.t, tail, loss.rate]);
+    return m;
+  }
+
+  function paintTimeline(ctx, w, h) {
+    var m = chart.model, nodes = m.nodes;
+    var span = w - LEFT - RIGHT;
+    var x = function (us) { return LEFT + (us / m.end) * span; };
+    var laneY = {};
+    nodes.forEach(function (p, i) { laneY[p.id] = TOP + LANE * (i + 0.5); });
+    var bottomY = TOP + LANE * nodes.length;
+    var p = chart.start ? Math.min(1, (performance.now() - chart.start) / SWEEP_MS) : 0;
+    if (P.reducedMotion) p = 1;
+    var now = (1 - Math.pow(1 - p, 3)) * m.end;
+
+    // Lane names and the time axis are there from the start.
+    ctx.font = '700 11px Archivo, system-ui, sans-serif';
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'left';
+    nodes.forEach(function (node) {
+      ctx.fillStyle = C.dim;
+      ctx.fillText(node.name, 0, laneY[node.id]);
+    });
+    axis(ctx, x, m.end, w, h);
+
+    // Everything else is revealed left to right.
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(LEFT - 8, 0, x(now) - LEFT + 8, h);
+    ctx.clip();
+
+    // Network faults, behind the lanes: lost messages across all of them,
+    // a partition on the side it cut off.
+    m.loss.forEach(function (iv) {
+      ctx.fillStyle = 'rgba(255,165,61,0.08)';
+      ctx.fillRect(x(iv[0]), TOP - 4, x(iv[1]) - x(iv[0]), bottomY - TOP + 8);
+    });
+    m.cuts.forEach(function (iv) {
+      ctx.fillStyle = 'rgba(255,165,61,0.17)';
+      iv[2].forEach(function (pid) {
+        if (laneY[pid] == null) return;
+        ctx.fillRect(x(iv[0]), laneY[pid] - LANE / 2 + 2, x(iv[1]) - x(iv[0]), LANE - 4);
+      });
+    });
+
+    nodes.forEach(function (node) {
+      var y = laneY[node.id], downs = m.down[node.id];
+      // The lane: a line while the server is up, dashes while it is down.
+      var t = 0;
+      ctx.lineWidth = 1;
+      downs.concat([[m.end, m.end]]).forEach(function (d) {
+        ctx.strokeStyle = 'rgba(199,211,255,0.34)';
+        ctx.setLineDash([]);
+        line(ctx, x(t), y, x(d[0]), y);
+        if (d[1] > d[0]) {
+          ctx.strokeStyle = 'rgba(199,211,255,0.16)';
+          ctx.setLineDash([2, 4]);
+          line(ctx, x(d[0]), y, x(d[1]), y);
+        }
+        t = d[1];
+      });
+      ctx.setLineDash([]);
+      // Time as leader: a bright bar, red for the leader that broke the rules.
+      m.leader[node.id].forEach(function (iv) {
+        var bad = chart.moments.some(function (mo) { return mo.broke && mo.lane === node.id && mo.t <= iv[0] + 1; });
+        ctx.shadowColor = bad ? 'rgba(255,70,100,0.8)' : 'rgba(199,211,255,0.7)';
+        ctx.shadowBlur = 8;
+        ctx.fillStyle = bad ? C.red : C.trace;
+        bar(ctx, x(iv[0]), y - 3, Math.max(2, x(iv[1]) - x(iv[0])), 6);
+        ctx.shadowBlur = 0;
+      });
+      // Crashes.
+      downs.forEach(function (d) { cross(ctx, x(d[0]), y, 4.5, C.amber); });
+    });
+    ctx.restore();
+
+    // The two moments, once the drawing reaches them.
+    var placed = [];
+    chart.moments.forEach(function (mo, i) {
+      if (mo.t > now) return;
+      var mx = x(mo.t), color = mo.broke ? C.red : C.trace;
+      var bx = Math.min(w - 10, Math.max(LEFT + 2, mx));
+      if (placed.length && bx - placed[placed.length - 1] < 22) bx = placed[placed.length - 1] + 22;
+      placed.push(bx);
+      ctx.strokeStyle = mo.broke ? 'rgba(255,70,100,0.75)' : 'rgba(238,242,255,0.5)';
+      ctx.setLineDash([3, 3]);
+      line(ctx, mx, 22, mx, bottomY + 2);
+      ctx.setLineDash([]);
+      if (bx !== mx) line(ctx, bx, 20, mx, 24);
+      if (mo.lane != null && laneY[mo.lane] != null) {
+        ctx.shadowColor = color; ctx.shadowBlur = 12;
+        ctx.fillStyle = color;
+        ctx.beginPath(); ctx.arc(mx, laneY[mo.lane], 4.5, 0, Math.PI * 2); ctx.fill();
+        ctx.shadowBlur = 0;
+      }
+      ctx.fillStyle = color;
+      ctx.beginPath(); ctx.arc(bx, 11, 9, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = mo.broke ? '#fff' : C.night;
+      ctx.font = '800 11px Archivo, system-ui, sans-serif';
+      ctx.textBaseline = 'middle';
+      ctx.textAlign = 'center';
+      ctx.fillText(String(i + 1), bx, 11.5);
+      ctx.textAlign = 'left';
+    });
+
+    if (chart.start && p < 1) timeView.redraw();
+  }
+
+  function axis(ctx, x, end, w, h) {
+    var rangeMs = end / 1000, step = niceStep(rangeMs, w < 560 ? 4 : 8);
+    ctx.font = '500 11px Archivo, system-ui, sans-serif';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = C.dim;
+    for (var t = 0; t <= rangeMs + 1e-9; t += step) {
+      var tx = x(t * 1000);
+      ctx.fillRect(tx, h - 18, 1, 4);
+      ctx.textAlign = t === 0 ? 'left' : 'center';
+      ctx.fillText(t >= 1000 ? P.num(t / 1000, 2) + ' s' : P.num(t) + ' ms', tx, h - 3);
+    }
+    ctx.textAlign = 'left';
+  }
+
+  function niceStep(range, count) {
+    var raw = range / Math.max(1, count), mag = Math.pow(10, Math.floor(Math.log10(raw)));
+    var unit = [1, 2, 5, 10].find(function (u) { return u * mag >= raw; });
+    return unit * mag;
+  }
+  function line(ctx, x0, y0, x1, y1) { ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); }
+  function bar(ctx, x0, y0, bw, bh) {
+    var r = Math.min(3, bw / 2, bh / 2);
+    ctx.beginPath();
+    ctx.moveTo(x0 + r, y0); ctx.arcTo(x0 + bw, y0, x0 + bw, y0 + bh, r); ctx.arcTo(x0 + bw, y0 + bh, x0, y0 + bh, r);
+    ctx.arcTo(x0, y0 + bh, x0, y0, r); ctx.arcTo(x0, y0, x0 + bw, y0, r);
+    ctx.fill();
+  }
+  function cross(ctx, cx, cy, r, color) {
+    ctx.strokeStyle = color; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(cx - r, cy - r); ctx.lineTo(cx + r, cy + r); ctx.moveTo(cx - r, cy + r); ctx.lineTo(cx + r, cy - r); ctx.stroke();
+    ctx.lineWidth = 1;
+  }
+
+  /* ── Start ─────────────────────────────────────────────────────────── */
 
   function init() {
     P.setStatus(demo, 'loading', 'Loading');
@@ -753,20 +742,20 @@
       buildMenu();
       var first = ORDER.filter(function (n) { return state.scenarios[n]; })[0];
       if (!first) { P.setStatus(demo, 'error', 'No scenarios'); return; }
-      choose(first, false);
+      choose(first);
       // Hunt once, the first time most of the demo is on screen.
       if ('IntersectionObserver' in window) {
-        var seen = new IntersectionObserver(function (entries) {
+        var look = new IntersectionObserver(function (entries) {
           if (entries.some(function (e) { return e.isIntersecting; })) {
-            seen.disconnect();
-            if (state.phase === 'idle' && state.choice === first) startHunt(0);
+            look.disconnect();
+            if (state.phase === 'idle' && state.choice === first) startHunt(false);
           }
         }, { threshold: 0.35 });
-        seen.observe(demo);
+        look.observe(demo);
       }
     }, function (error) {
       P.failStatus(demo, error, 'Could not load the scenarios');
-      el.huntSay.textContent = error.offline
+      el.sum.textContent = error.offline
         ? 'The demo server is unreachable right now, so nothing can be hunted.'
         : error.message;
       report('error', error.offline ? 'Server unreachable' : 'Could not load');

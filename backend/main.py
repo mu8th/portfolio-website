@@ -23,7 +23,6 @@ Endpoints
 * ``GET  /api/worldline/scenarios`` -- WorldLine's scenarios and planted bugs.
 * ``POST /api/worldline/explore`` -- run a range of seeds of a scenario (the bug hunt).
 * ``POST /api/worldline/shrink``  -- shrink a failing seed to its smallest schedule.
-* ``POST /api/worldline/run``     -- one complete run, trace included, for a replay.
 * ``/api/cnc/*``                  -- the three CNC demos (see ``cnc_api``).
 
 Every data endpoint degrades gracefully: if an engine or repo is missing it
@@ -353,12 +352,6 @@ async def worldline_explore(body: dict | None = None) -> dict:
 async def worldline_shrink(body: dict | None = None) -> dict:
     """Shrink a failing seed to the smallest schedule that still fails the same way."""
     return await _worldline("shrink", body)
-
-
-@app.post("/api/worldline/run", dependencies=[Depends(limit("wl-run", 40, 60))])
-async def worldline_run(body: dict | None = None) -> dict:
-    """One complete run with its trace, for the replay."""
-    return await _worldline("run", body)
 
 
 class _PublicStaticFiles(StaticFiles):

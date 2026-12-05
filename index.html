@@ -24,14 +24,14 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=Martian+Mono:wdth,wght@75..112.5,100..800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=20261205">
-<link rel="stylesheet" href="assets/demo-worldline.css?v=20261205">
-<link rel="stylesheet" href="assets/demo-faultline.css?v=20261205">
-<link rel="stylesheet" href="assets/demo-contract.css?v=20261205">
-<link rel="stylesheet" href="assets/demo-rag.css?v=20261205">
-<link rel="stylesheet" href="assets/demo-scan.css?v=20261205">
-<link rel="stylesheet" href="assets/demo-profile.css?v=20261205">
-<link rel="stylesheet" href="assets/demo-cnc.css?v=20261205">
+<link rel="stylesheet" href="styles.css?v=20261206">
+<link rel="stylesheet" href="assets/demo-worldline.css?v=20261206">
+<link rel="stylesheet" href="assets/demo-faultline.css?v=20261206">
+<link rel="stylesheet" href="assets/demo-contract.css?v=20261206">
+<link rel="stylesheet" href="assets/demo-rag.css?v=20261206">
+<link rel="stylesheet" href="assets/demo-scan.css?v=20261206">
+<link rel="stylesheet" href="assets/demo-profile.css?v=20261206">
+<link rel="stylesheet" href="assets/demo-cnc.css?v=20261206">
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"Person","name":"Muath Alsawaier","url":"https://muath.online/","jobTitle":"Software Engineering Intern","worksFor":{"@type":"Organization","name":"Schweitzer Engineering Laboratories"},"alumniOf":{"@type":"CollegeOrUniversity","name":"Washington State University"},"sameAs":["https://github.com/mu8th","https://www.linkedin.com/in/muath-alsawaier"]}
 </script>
@@ -151,73 +151,37 @@
       </header>
       <div class="demo wl" data-demo="worldline">
         <div class="demo-bar">
-          <p class="demo-question">One line of this Raft implementation is wrong. In which timeline does it break, and how small can the proof be made?</p>
+          <p class="demo-question">One line of this Raft key-value store is wrong. Can WorldLine find a timeline in which it breaks?</p>
           <span class="status" data-status role="status">Loading…</span>
         </div>
 
-        <div class="wl-top">
-          <div class="wl-pick">
-            <p class="field-label" id="wl-pick-label">Planted bug</p>
-            <div class="wl-bugs" role="radiogroup" aria-labelledby="wl-pick-label" data-wl-bugs></div>
-            <p class="wl-rule" data-wl-rule></p>
-            <button type="button" class="btn btn-primary wl-go" data-wl-hunt disabled>Hunt for it</button>
-          </div>
-
-          <div class="wl-step wl-hunt">
-            <h4><span class="step-num">1</span>The hunt</h4>
-            <p class="wl-say" data-wl-hunt-say>Each row will be one complete run of the cluster: one seed, its own faults, its own timing. Light is a leader; dark is an election.</p>
-            <div class="wl-hunt-box">
-              <canvas class="wl-hunt-canvas" data-wl-hunt-canvas role="img" aria-label="No runs yet."></canvas>
-            </div>
-            <dl class="wl-tally" data-wl-tally>
-              <div><dt>Timelines run</dt><dd data-wl-t="runs">0</dd></div>
-              <div><dt>Broke</dt><dd data-wl-t="failed">0</dd></div>
-              <div><dt>Cluster time simulated</dt><dd data-wl-t="virtual">0 s</dd></div>
-              <div><dt>Messages simulated</dt><dd data-wl-t="messages">0</dd></div>
-            </dl>
-          </div>
+        <div class="wl-controls">
+          <label class="field-label wl-pick">Planted bug
+            <select data-wl-bug disabled><option>Loading…</option></select>
+          </label>
+          <button type="button" class="btn btn-primary wl-go" data-wl-go disabled>Find it</button>
         </div>
+        <p class="wl-plain" data-wl-plain></p>
 
-        <div class="wl-step wl-shrink" data-wl-shrink hidden>
-          <h4><span class="step-num">2</span>The shrink</h4>
-          <p class="wl-say" data-wl-shrink-say></p>
-          <div class="wl-shrink-box">
-            <canvas class="wl-shrink-canvas" data-wl-shrink-canvas role="img" aria-label="The failing run's schedule."></canvas>
-          </div>
-          <dl class="wl-tally" data-wl-shrink-tally>
-            <div><dt>Faults</dt><dd data-wl-s="faults">…</dd></div>
-            <div><dt>Client operations</dt><dd data-wl-s="ops">…</dd></div>
-            <div><dt>Runs tried</dt><dd data-wl-s="runs">…</dd></div>
-            <div><dt>Time</dt><dd data-wl-s="time">…</dd></div>
-          </dl>
-          <ol class="wl-plan" data-wl-plan></ol>
+        <div class="wl-hunt-box">
+          <canvas class="wl-hunt-canvas" data-wl-hunt-canvas role="img" aria-label="No timelines yet."></canvas>
         </div>
+        <p class="wl-sum" data-wl-sum aria-live="polite">Each row will be one simulated timeline of the cluster, with its own crashes and network faults.</p>
 
-        <div class="wl-step wl-replay" data-wl-replay hidden>
-          <h4><span class="step-num">3</span>The replay</h4>
-          <p class="wl-say" data-wl-replay-say></p>
-          <div class="wl-replay-box">
-            <canvas class="wl-replay-canvas" data-wl-replay-canvas role="img" aria-label="Space-time diagram of the failing run."></canvas>
-            <div class="wl-lanes" data-wl-lanes aria-hidden="true"></div>
-            <div class="wl-axis" data-wl-axis aria-hidden="true"></div>
+        <div class="wl-result" data-wl-result hidden>
+          <p class="wl-verdict" data-wl-verdict></p>
+          <div class="wl-time-box">
+            <canvas class="wl-time-canvas" data-wl-time-canvas role="img"></canvas>
           </div>
-          <div class="scrubber wl-scrub">
-            <button type="button" class="icon-btn" data-wl-play>Play</button>
-            <label class="sr-only" for="wl-time">Time in the run</label>
-            <input id="wl-time" type="range" min="0" max="1000" value="1000" step="1" data-wl-time>
-            <output for="wl-time" data-wl-time-label>0 ms</output>
-          </div>
-          <div class="wl-zoom" role="group" aria-label="Range shown">
-            <button type="button" class="chip-btn" aria-pressed="true" data-wl-zoom="end">The last half second</button>
-            <button type="button" class="chip-btn" aria-pressed="false" data-wl-zoom="all">The whole run</button>
-          </div>
-          <div class="wl-replay-grid">
-            <div>
-              <p class="field-label">What happened, in order</p>
-              <ol class="wl-story" data-wl-story></ol>
-            </div>
-            <div class="wl-verdict" data-wl-verdict></div>
-          </div>
+          <p class="wl-legend" aria-hidden="true">
+            <span class="lg-leader">Leader</span><span class="lg-follower">Follower</span><span class="lg-down">Crashed</span><span class="lg-net">Network fault</span>
+          </p>
+          <ol class="wl-moments" data-wl-moments></ol>
+          <p class="wl-proof" data-wl-proof></p>
+          <details class="wl-why" data-wl-why-box>
+            <summary>How this bug breaks Raft</summary>
+            <div data-wl-why></div>
+          </details>
         </div>
       </div>
       <details class="about-demo">
@@ -227,13 +191,13 @@
           network and disks with simulated ones that fail on a schedule drawn from a seed. A run is
           then a pure function of its seed: the same seed gives the same trace, down to its
           SHA-256, on any machine. That is what makes a failure found on the thousandth try
-          replayable, and shrinkable by deleting faults and client operations until none can be
+          replayable, and shrinkable by deleting faults and client requests until none can be
           removed. Everything above runs the project's own code on this server: the hunt runs
-          seeds in order from 0 and stops at the first that breaks a check; the Raft store, its
-          six planted bugs, the four safety checks from the Raft paper and the linearizability
-          checker that judges what clients were told are all part of the project. The cluster at
-          the top of the page is the same code, recomputed from its seed and your faults each
-          time you inject one.
+          seeds in order from 0 and stops at the first that breaks a check, and the shrinker
+          then reruns that seed with less and less until nothing more can go. The Raft store, its
+          six planted bugs, the safety checks from the Raft paper and the linearizability checker
+          that judges what clients were told are all part of the project. The strands at the top of
+          the page are 600 runs of the same cluster.
         </p>
       </details>
       <ul class="tags"><li>Python</li><li>asyncio</li><li>Deterministic simulation</li><li>Raft</li><li>Linearizability</li><li>Fault injection</li></ul>
@@ -977,17 +941,16 @@
   </div>
 </footer>
 
-<script src="script.js?v=20261205"></script>
-<script src="assets/gl-stage.js?v=20261205"></script>
-<script src="assets/prism.js?v=20261205"></script>
-<script src="assets/hero-art.js?v=20261205"></script>
-<script src="assets/hero.js?v=20261205"></script>
-<script src="assets/demo-worldline.js?v=20261205"></script>
-<script src="assets/demo-faultline.js?v=20261205"></script>
-<script src="assets/demo-contract.js?v=20261205"></script>
-<script src="assets/demo-rag.js?v=20261205"></script>
-<script src="assets/demo-scan.js?v=20261205"></script>
-<script src="assets/demo-profile.js?v=20261205"></script>
-<script src="assets/cnc-demos.js?v=20261205"></script>
+<script src="script.js?v=20261206"></script>
+<script src="assets/gl-stage.js?v=20261206"></script>
+<script src="assets/hero-art.js?v=20261206"></script>
+<script src="assets/hero.js?v=20261206"></script>
+<script src="assets/demo-worldline.js?v=20261206"></script>
+<script src="assets/demo-faultline.js?v=20261206"></script>
+<script src="assets/demo-contract.js?v=20261206"></script>
+<script src="assets/demo-rag.js?v=20261206"></script>
+<script src="assets/demo-scan.js?v=20261206"></script>
+<script src="assets/demo-profile.js?v=20261206"></script>
+<script src="assets/cnc-demos.js?v=20261206"></script>
 </body>
 </html>

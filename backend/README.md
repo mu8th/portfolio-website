@@ -21,7 +21,7 @@ application port directly.
 | `POST /api/rag`     | Code-RAG demo | Proxied call to the code-rag server (BM25 retrieval, extractive answers) |
 | `GET /api/chaos`, `POST /api/chaos/run`, `WS /ws/chaos` | FaultLine demo | Saved and live FaultLine experiments: CPU pressure, network delay or process kill, with or without a mitigation |
 | `GET /api/worldline/scenarios` | WorldLine demo | The simulator's scenarios and the planted Raft bugs (rule broken, story, fix) |
-| `POST /api/worldline/explore`, `/shrink`, `/run` | WorldLine demo | The bug hunt: seeds run in order, the failing seed shrunk to its smallest schedule, and the replay |
+| `POST /api/worldline/explore`, `/shrink` | WorldLine demo | The bug hunt: seeds run in order, then the failing seed shrunk to its smallest schedule |
 | `POST /api/cnc/visualize` | G-Code Visualizer | Python modal parser with Matplotlib SVG export |
 | `POST /api/cnc/convert` | DXF to G-Code Converter | ezdxf extraction; feed, depth, safe Z; contour-to-line map; cycle time |
 | `POST /api/cnc/optimize` | G-Code Optimizer | Nearest neighbor, X sort and 2-opt; `"all"` compares them; `layout: "random"` |

@@ -37,7 +37,7 @@ def test_scenarios_lists_the_planted_bugs(client):
         assert set(s["bug"]) >= {"id", "title", "rule", "story", "fix"}
 
 
-def test_hunt_shrink_and_replay_a_planted_bug(client):
+def test_hunt_and_shrink_a_planted_bug(client):
     found = client.post("/api/worldline/explore", json={
         "scenario": "raft-vote-without-log-check", "seed_start": 0, "count": 200, "stop_after": 1,
     }).json()
@@ -46,7 +46,11 @@ def test_hunt_shrink_and_replay_a_planted_bug(client):
     shrunk = client.post("/api/worldline/shrink", json={
         "scenario": "raft-vote-without-log-check", "seed": seed, "max_runs": 300,
     }).json()
-    assert shrunk["run"]["violation"] is not None
+    violation = shrunk["run"]["violation"]
+    assert violation is not None
+    if violation["kind"] == "leader-completeness":
+        # The page names the committed entry that was lost.
+        assert violation["evidence"]["entry"]
     assert len(shrunk["minimal"]["faults"]) <= len(shrunk["original"]["faults"])
     assert len(shrunk["fault_text"]) == len(shrunk["original"]["faults"])
 

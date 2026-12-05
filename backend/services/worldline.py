@@ -1,10 +1,10 @@
 """WorldLine demo: the simulator, run in its own process.
 
-The WorldLine section of the page (the bug hunt, the shrink and the replay) is
-driven by the sibling project WorldLine (:data:`config.WORLDLINE_DIR`). It calls
-WorldLine's own JSON API, ``worldline.api.handle(command, payload_json)``,
-which takes a JSON string and returns one. Nothing here knows how a simulation
-works.
+The WorldLine section of the page (the bug hunt, and the failing timeline cut
+down to what causes it) is driven by the sibling project WorldLine
+(:data:`config.WORLDLINE_DIR`). It calls WorldLine's own JSON API,
+``worldline.api.handle(command, payload_json)``, which takes a JSON string and
+returns one. Nothing here knows how a simulation works.
 
 The work is CPU-bound pure Python, and the demo server has a single core. Run
 in a request thread, a hunt would hold the interpreter lock for as long as it
@@ -38,7 +38,7 @@ from .. import config
 logger = logging.getLogger("portfolio-backend.worldline")
 
 #: The commands the page may send. ``handle`` knows a few more; only these are exposed.
-COMMANDS = frozenset({"scenarios", "run", "explore", "shrink"})
+COMMANDS = frozenset({"scenarios", "explore", "shrink"})
 
 #: A call that has not answered by then is abandoned (its result is discarded).
 CALL_TIMEOUT_S = 30.0
