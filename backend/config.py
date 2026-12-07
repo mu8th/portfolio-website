@@ -27,6 +27,7 @@ REPO_NAMES: tuple[str, ...] = (
     "code-rag",
     "faultline",
     "worldline",
+    "scanline",
 )
 
 # Sibling repository directories.
@@ -37,6 +38,9 @@ FAULTLINE_DIR: Path = SERVER_DIR / "faultline"
 API_TESTER_DIR: Path = SERVER_DIR / "api-contract-tester"
 #: The WorldLine checkout (deterministic simulator) behind the hero and its demo.
 WORLDLINE_DIR: Path = Path(os.environ.get("WORLDLINE_DIR", str(SERVER_DIR / "worldline")))
+
+#: The ScanLine checkout (shading-language compiler) behind the hero and its demo.
+SCANLINE_DIR: Path = Path(os.environ.get("SCANLINE_DIR", str(SERVER_DIR / "scanline")))
 
 #: Writable state that should survive restarts (the last FaultLine run per
 #: scenario). Defaults to ``<server dir>/cache``; override with
