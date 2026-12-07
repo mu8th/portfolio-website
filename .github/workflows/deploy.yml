@@ -24,8 +24,9 @@ jobs:
           DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
 
       - name: Deploy to muath.online
-        # Idempotent bootstrap: fetch+reset all five repos to origin/main,
-        # refresh virtualenvs, rewrite units/Caddyfile, restart, smoke test.
+        # Idempotent bootstrap: fetch every repo, then reset them all to
+        # origin/main (nothing moves unless all can be fetched), refresh
+        # virtualenvs, rewrite units/Caddyfile, restart, smoke test.
         # flock serializes concurrent deploys (e.g. a push to every repo).
         run: |
           ssh -i ~/.ssh/deploy_key -o BatchMode=yes -o ConnectTimeout=15 \

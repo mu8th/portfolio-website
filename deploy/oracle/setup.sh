@@ -4,7 +4,7 @@
 # Run as root (or with sudo). Idempotent: re-running it pulls the latest code,
 # refreshes dependencies and restarts the services.
 #
-# Prerequisite: all six project repositories must be PUBLIC on GitHub before
+# Prerequisite: all eight repositories must be PUBLIC on GitHub before
 # this script runs (it clones them without authentication).
 set -euo pipefail
 
@@ -15,7 +15,7 @@ fi
 
 GH_USER="mu8th"
 BASE="/opt/portfolio"
-REPOS=(portfolio-website api-contract-tester performance-profiler vulnerability-scanner code-rag faultline worldline)
+REPOS=(portfolio-website api-contract-tester performance-profiler vulnerability-scanner code-rag faultline worldline scanline)
 
 echo "==> Installing system packages"
 export DEBIAN_FRONTEND=noninteractive
@@ -79,24 +79,37 @@ if command -v iptables >/dev/null 2>&1; then
   printf 'n\n' | netfilter-persistent save >/dev/null 2>&1 || true
 fi
 
-echo "==> Cloning repositories (must be public)"
+echo "==> Fetching repositories (must be public)"
 mkdir -p "$BASE"
+# A deploy happens completely or not at all. The site is served straight from
+# these checkouts, so moving one of them forward while another cannot be
+# fetched would leave new pages talking to an old backend. So: first make sure
+# every repository can be reached, then fetch them all, and only then move any
+# working tree. A failure before that last step leaves the running site as it was.
+for r in "${REPOS[@]}"; do
+  git ls-remote --exit-code --heads "https://github.com/${GH_USER}/${r}.git" main >/dev/null 2>&1 \
+    || { echo "ERROR: cannot reach ${GH_USER}/${r} (branch main). Is the repository public?" >&2
+         echo "       Nothing was changed; the site is still running its previous version." >&2
+         exit 1; }
+done
 for r in "${REPOS[@]}"; do
   d="$BASE/$r"
   if [ -d "$d/.git" ]; then
-    echo "    $r: exists, syncing to origin/main"
-    # fetch + hard reset (not pull --ff-only): a deploy target must mirror the
-    # remote exactly, including after force-pushes / history rewrites.
-    if git -C "$d" fetch --quiet origin main && git -C "$d" reset --hard --quiet origin/main; then
-      echo "    $r: at $(git -C "$d" rev-parse --short HEAD)"
-    else
-      echo "    WARNING: sync failed for $r, keeping existing checkout"
-    fi
+    git -C "$d" fetch --quiet origin main \
+      || { echo "ERROR: could not fetch ${GH_USER}/${r}. Nothing was changed." >&2; exit 1; }
   else
     echo "    $r: cloning"
+    # A new checkout is not served or imported until the restart further down.
     git clone --quiet "https://github.com/${GH_USER}/${r}.git" "$d" \
-      || { echo "ERROR: could not clone ${GH_USER}/${r}. Is the repository public?" >&2; exit 1; }
+      || { echo "ERROR: could not clone ${GH_USER}/${r}. Nothing else was changed." >&2; exit 1; }
   fi
+done
+for r in "${REPOS[@]}"; do
+  d="$BASE/$r"
+  # Hard reset, not pull --ff-only: a deploy target must mirror the remote
+  # exactly, including after force-pushes and history rewrites.
+  git -C "$d" reset --hard --quiet origin/main
+  echo "    $r: at $(git -C "$d" rev-parse --short HEAD)"
 done
 
 echo "==> Creating virtual environments and installing dependencies"
@@ -218,6 +231,10 @@ curl -fsS --max-time 60 http://127.0.0.1:8085/api/worldline/scenarios | grep -q 
 curl -fsS --max-time 60 -H 'Content-Type: application/json' \
   -d '{"scenario":"raft","seed_start":0,"count":3,"stop_after":null}' \
   http://127.0.0.1:8085/api/worldline/explore | grep -q '"fingerprint"'
+
+echo "==> Smoke test ScanLine (the gallery, and the hero's program compiled)"
+curl -fsS --max-time 60 http://127.0.0.1:8085/api/scanline/gallery | grep -q '"blackhole"'
+curl -fsS --max-time 60 http://127.0.0.1:8085/api/scanline/built/blackhole | grep -q '"ok": *true'
 
 echo ""
 echo "============================================================"
