@@ -8,7 +8,8 @@ headless Chromium browser (Edge or Chrome).
 The still itself comes from the ScanLine repository:
     python -m scanline render scanline/gallery/blackhole.sl -o hero.png
         --size 1920x1080 --simd --samples 8
-        --param center_x=0.658 --param center_y=0.04 --param sky=0.063,0.082,0.184
+        --param center_x=0.7467 --param center_y=0.05 --param distance=18
+        --param sky=0.063,0.082,0.184
 (one command) and is saved as a JPEG, quality 84, to assets/hero-still.jpg.
 
 Run from the repo root:
