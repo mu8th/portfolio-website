@@ -9,6 +9,11 @@ concurrency:
   group: deploy-muath-online
   cancel-in-progress: false
 
+env:
+  # The server is addressed by name, not by IP address. When the site moves to
+  # another machine, only its DNS record changes; no workflow has to.
+  DEPLOY_HOST: muath.online
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
@@ -19,7 +24,10 @@ jobs:
           umask 077
           printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
-          ssh-keyscan -H 163.192.39.64 >> ~/.ssh/known_hosts 2>/dev/null
+          if ! ssh-keyscan -T 15 -H "$DEPLOY_HOST" >> ~/.ssh/known_hosts 2>/dev/null; then
+            echo "::error::No SSH answer from $DEPLOY_HOST. Is the server up, and does the name point at it?"
+            exit 1
+          fi
         env:
           DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
 
@@ -30,5 +38,5 @@ jobs:
         # flock serializes concurrent deploys (e.g. a push to every repo).
         run: |
           ssh -i ~/.ssh/deploy_key -o BatchMode=yes -o ConnectTimeout=15 \
-            ubuntu@163.192.39.64 \
+            "ubuntu@$DEPLOY_HOST" \
             'flock /var/lock/muath-deploy.lock -c "curl -fsSL https://raw.githubusercontent.com/mu8th/portfolio-website/main/deploy/oracle/setup.sh | sudo bash"'
