@@ -291,11 +291,12 @@
 
      Two things make a single timing meaningless. A browser first runs new
      WebAssembly through a quick compiler and swaps in optimized code a second
-     or so later, between calls, so early frames are slow. And on processors
-     that mix fast and slow cores, the system moves a thread between them, so
-     one build can take 30 ms on one frame and 60 on the next. The fastest
-     frame is the one where neither got in the way, which is the number that
-     describes the build.
+     or so later, between calls, so early frames are slow. And a thread's speed
+     is not steady: the system moves it between cores, a core slows when its
+     twin is busy or when the chip is warm, and some processors mix fast cores
+     with slow ones. One build can take 30 ms on one frame and 60 on the next.
+     The fastest frame is the one where none of that got in the way, which is
+     the number that describes the build.
 
      options: minTime and budget (ms; keep going at least / at most this
      long), minFrames, onFrame(best, frames). */
