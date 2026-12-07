@@ -1,11 +1,17 @@
 """Render assets/og-image.png, the picture link previews show, from tools/og.html.
 
-The page draws the hero's strands from assets/hero-strands.json, the same
-simulated runs the site draws, so the preview shows what the site shows. It is
-served from a throwaway local web server and captured by a headless Chromium
-browser (Edge or Chrome).
+The page sets the headline over assets/hero-still.jpg, a frame of the same
+ScanLine program the site's hero runs live, so the preview shows what the site
+shows. It is served from a throwaway local web server and captured by a
+headless Chromium browser (Edge or Chrome).
 
-Run from the repo root, after tools/make_hero_strands.py:
+The still itself comes from the ScanLine repository:
+    python -m scanline render scanline/gallery/blackhole.sl -o hero.png
+        --size 1920x1080 --simd --samples 8
+        --param center_x=0.658 --param center_y=0.04 --param sky=0.063,0.082,0.184
+(one command) and is saved as a JPEG, quality 84, to assets/hero-still.jpg.
+
+Run from the repo root:
     python tools/make_og_image.py [--browser PATH]
 """
 
