@@ -1,6 +1,6 @@
 # Portfolio demo backend
 
-A small FastAPI backend that serves the portfolio site and its nine interactive
+A small FastAPI backend that serves the portfolio site and its ten interactive
 demos with computed project data. It binds to `127.0.0.1`; in production the
 public site reaches it through the configured reverse proxy. Do not expose the
 application port directly.
@@ -20,6 +20,10 @@ application port directly.
 | `POST /api/scan/snippet` | Scanner demo: pasted code | Same engine and rules |
 | `POST /api/rag`     | Code-RAG demo | Proxied call to the code-rag server (BM25 retrieval, extractive answers) |
 | `GET /api/chaos`, `POST /api/chaos/run`, `WS /ws/chaos` | FaultLine demo | Saved and live FaultLine experiments: CPU pressure, network delay or process kill, with or without a mitigation |
+| `GET /api/scanline/gallery` | ScanLine demo | The compiler's bundled programs, and its switches with a note on each |
+| `GET /api/scanline/built/{program}` | The hero, and the page's first measurement | One bundled program compiled to WebAssembly (cacheable) |
+| `POST /api/scanline/compile` | ScanLine demo | The visitor's program compiled, with what each pass did; the IR and module text on request |
+| `POST /api/scanline/check` | ScanLine demo | The reference interpreter's bytes for a few pixels, to compare with the browser's |
 | `GET /api/worldline/scenarios` | WorldLine demo | The simulator's scenarios and the planted Raft bugs (rule broken, story, fix) |
 | `POST /api/worldline/explore`, `/shrink` | WorldLine demo | The bug hunt: seeds run in order, then the failing seed shrunk to its smallest schedule |
 | `POST /api/cnc/visualize` | G-Code Visualizer | Python modal parser with Matplotlib SVG export |
@@ -57,14 +61,18 @@ copying them:
   dedicated worker process, so a bug hunt shares the single core fairly instead
   of holding the interpreter lock that every other demo needs. WorldLine is
   standard-library Python and needs no extra dependencies.
+- `scanline` calls ScanLine's own JSON API (`scanline.api.handle`) the same
+  way, in a worker process of its own (`services/engine.py` runs both). It only
+  compiles: the WebAssembly it returns runs in the visitor's browser, so a
+  frame costs this server nothing. ScanLine is standard-library Python too.
 
 The sibling repositories are expected to live next to this checkout (all under
 the same parent directory). Override the parent path with the
 `PORTFOLIO_SERVER_DIR` environment variable if they live elsewhere.
 
 The three CNC demos run entirely in this backend (`backend/services/cnc.py`)
-with `ezdxf` and `matplotlib`. Repository counters count the six sibling
-repositories, not the nine showcased projects.
+with `ezdxf` and `matplotlib`. Repository counters count the seven sibling
+repositories, not the ten showcased projects.
 
 The visualizer supports G0/G1, XY G2/G3 with incremental I/J or R centers,
 G20/G21, G90/G91 and drilling cycles (G81-G89, drawn as holes). Codes that do not
