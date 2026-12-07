@@ -65,7 +65,7 @@
 .scan-rate { flex: 1 1 0; display: grid; align-content: start; gap: 0.25rem; min-width: 0; max-width: 13rem; cursor: default; }
 .scan-rate-name { color: var(--fg-2); font-size: 0.86rem; font-weight: 560; }
 .scan-rate-value {
-  font-stretch: 125%; font-weight: 800; font-size: 2.4rem; line-height: 0.95;
+  font-stretch: 118%; font-weight: var(--w-display); font-size: 2.4rem; line-height: 0.95;
   letter-spacing: -0.025em; font-variant-numeric: tabular-nums; color: var(--fg-3);
 }
 .scan-rates.is-final .scan-rate-value { color: var(--fg); }
@@ -95,7 +95,7 @@
   transition: background-color 0.12s;
 }
 .scan-cell b {
-  font-stretch: 125%; font-weight: 800; font-size: 1.7rem; line-height: 1; letter-spacing: -0.02em;
+  font-stretch: 118%; font-weight: var(--w-display); font-size: 1.7rem; line-height: 1; letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums; color: var(--fg-3);
 }
 /* One mark per graded line, dropped in as the scan line passes that line:
@@ -257,7 +257,7 @@ mark.scan-m { background: none; color: inherit; border-radius: 2px; -webkit-box-
 .scan-inspect-body { display: grid; align-content: start; gap: 0.45rem; min-height: 0; overflow: auto; }
 .scan-verdict {
   display: flex; align-items: baseline; gap: 0.55rem;
-  font-stretch: 125%; font-weight: 800; font-size: 1.15rem; line-height: 1.15; letter-spacing: -0.01em;
+  font-stretch: 118%; font-weight: var(--w-readout); font-size: 1.15rem; line-height: 1.15; letter-spacing: -0.01em;
 }
 .scan-verdict .scan-glyph { width: 0.7rem; height: 0.7rem; }
 .scan-verdict[data-v="true_positive"] { color: var(--fail); }

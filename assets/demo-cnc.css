@@ -148,7 +148,7 @@
 .cnc-lane { display: grid; gap: 0.15rem; min-width: 0; }
 .cnc-lane-name { color: var(--fg-2); font-size: 0.86rem; }
 .cnc-lane-value {
-  font-stretch: 125%; font-weight: 800; font-size: clamp(1.45rem, 2.6vw, 2.05rem); line-height: 1.05;
+  font-stretch: 118%; font-weight: var(--w-display); font-size: clamp(1.45rem, 2.6vw, 2.05rem); line-height: 1.05;
   min-height: 1.05em; letter-spacing: -0.02em; font-variant-numeric: tabular-nums;
 }
 .cnc-lane-note { color: var(--fg-3); font-size: 0.8rem; min-height: 1.1em; }
