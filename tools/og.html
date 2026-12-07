@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>og image</title>
+<!-- Rendered at 1200x630 by tools/make_og_image.py. Not served by the site. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap" rel="stylesheet">
+<style>
+  html, body { margin: 0; width: 1200px; height: 630px; overflow: hidden; background: #10152f; }
+  canvas { position: absolute; left: 0; top: 0; width: 1200px; height: 630px; }
+  .copy {
+    position: absolute; left: 72px; top: 0; bottom: 0; width: 700px;
+    display: flex; flex-direction: column; justify-content: center;
+    color: #f4f6ff; font-family: Archivo, sans-serif;
+    text-shadow: 0 0 40px #10152f, 0 0 12px #10152f;
+  }
+  .name { font-size: 26px; font-weight: 650; color: #c7d3ff; margin: 0 0 26px; }
+  h1 { margin: 0; font-stretch: 116%; font-weight: 780; font-size: 50px; line-height: 1.03; letter-spacing: -0.026em; }
+  h1 span { display: block; }
+  .line { margin: 30px 0 0; font-size: 24px; color: #a9b4de; }
+  .line b { color: #f4f6ff; font-weight: 700; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="copy">
+  <p class="name">Muath Alsawaier</p>
+  <h1><span>I build backend systems</span> <span>and developer tools,</span> <span>and prove they work.</span></h1>
+  <p class="line">Nine projects, each one running live at <b>muath.online</b></p>
+</div>
+<script>window.Portfolio = { reducedMotion: true, color: {} };</script>
+<script src="../assets/gl-stage.js"></script>
+<script src="../assets/hero-art.js"></script>
+<script>
+  (async function () {
+    await document.fonts.ready;
+    var data = await (await fetch('../assets/hero-strands.json')).json();
+    var art = new Portfolio.Strands(document.getElementById('c'), data);
+    // The still frame the hero shows to visitors who prefer reduced motion,
+    // with the waist to the right of the headline.
+    art.time = 14;
+    art.shift[0] = 0.5;
+    art.view.eye[2] = 2.8;
+    art.render();
+    art.render();
+    document.title = 'ready';
+  })();
+</script>
+</body>
+</html>

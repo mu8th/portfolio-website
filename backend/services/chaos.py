@@ -22,6 +22,11 @@ baseline window) must meet first. One run happens at a time; viewers who
 connect mid-run get a replay and then the live stream. The last result for each
 scenario is saved under :data:`config.CACHE_DIR`, so a visitor sees real
 evidence immediately and can rerun it live.
+
+The page draws the run as a recording: :func:`status` reports the schedule and
+each fault's parameters so the time axis can be laid out before a live run has
+sent anything, and the target's kill and restart lines carry a ``mark`` so the
+outage can be drawn from the events alone.
 """
 
 from __future__ import annotations
@@ -41,6 +46,21 @@ from .. import config
 
 #: The p95 latency limit every hypothesis uses (milliseconds).
 SLO_P95_MS = 60
+
+#: The schedule around the fault: a steady-state window before it, a recovery
+#: window after it, and how often each endpoint is probed (seconds). The page
+#: lays out its time axis from these before a live run has sent any data.
+BASELINE_S = 2.5
+RECOVERY_S = 3.0
+PROBE_INTERVAL_S = 0.4
+
+#: A run still going after this long is stopped (seconds). An experiment takes
+#: about 15 s with the service's start-up. Only one run may be in flight for all
+#: visitors, so a run that never ends would block every later one until the
+#: server restarts: FaultLine's network_delay fault does that on Python 3.12.1
+#: and later, where its teardown waits for the probe client's keep-alive
+#: connection to the proxy, which the engine only closes after the teardown.
+RUN_DEADLINE_S = 60
 
 SCENARIOS: dict[str, dict[str, Any]] = {
     "cpu": {
@@ -80,6 +100,9 @@ SCENARIOS: dict[str, dict[str, Any]] = {
 }
 
 _PROBE_RE = re.compile(r"^(GET|POST)\s+\S+?(/api/orders|/health)\b")
+# The lines FaultLine's subprocess target emits when a process_kill fault kills
+# it and when the mitigation's supervisor has it healthy again.
+_LIFECYCLE_RE = re.compile(r"^target (?:process \d+ (terminated)|(restarted))\b")
 
 _pkg: Any = None
 _run: dict[str, Any] | None = None
@@ -211,12 +234,12 @@ def _spec(scenario: str, mitigation: bool) -> Any:
                 url="http://127.0.0.1:{port}/api/orders",
                 method="POST",
                 body={"product_id": "sku-001", "quantity": 1},
-                interval_s=0.4,
+                interval_s=PROBE_INTERVAL_S,
             ),
-            m.ProbeSpec(url="http://127.0.0.1:{port}/health", interval_s=0.4),
+            m.ProbeSpec(url="http://127.0.0.1:{port}/health", interval_s=PROBE_INTERVAL_S),
         ],
         faults=[m.FaultSpec(**fault)],
-        windows=m.WindowsSpec(baseline_s=2.5, recovery_s=3),
+        windows=m.WindowsSpec(baseline_s=BASELINE_S, recovery_s=RECOVERY_S),
         slo=[
             m.SloSpec(
                 name=f"steady state: orders p95 ≤ {SLO_P95_MS} ms", window="baseline",
@@ -287,12 +310,26 @@ def _publish(frame: dict[str, Any]) -> None:
 
 
 def _annotate(event: dict[str, Any]) -> dict[str, Any]:
-    """Tag probe events with which endpoint they hit ("orders" or "health")."""
+    """Tag probe events with which endpoint they hit ("orders" or "health"), and
+    the target's kill and restart lines with ``mark`` ("kill" or "restart")."""
+    message = str(event.get("message", ""))
     if "ok" in event:
-        match = _PROBE_RE.match(str(event.get("message", "")))
+        match = _PROBE_RE.match(message)
         if match:
             event["probe"] = "orders" if match.group(2) == "/api/orders" else "health"
+    elif event.get("phase") == "fault":
+        lifecycle = _LIFECYCLE_RE.match(message)
+        if lifecycle:
+            event["mark"] = "kill" if lifecycle.group(1) else "restart"
     return event
+
+
+def _running() -> dict[str, Any] | None:
+    """The in-flight run's choice, with how long it has been going (seconds)."""
+    if _run is None or _run["done"]:
+        return None
+    meta = _run["meta"]
+    return {**meta, "elapsed_s": round(time.time() - meta["started_at"], 1)}
 
 
 async def start_run(scenario: str = "cpu", mitigation: bool = False) -> dict[str, Any]:
@@ -301,7 +338,7 @@ async def start_run(scenario: str = "cpu", mitigation: bool = False) -> dict[str
     validate_choice(scenario, mitigation)
     async with _lock:
         if _run is not None and not _run["done"]:
-            return {"started": False, "busy": True, "running": _run["meta"]}
+            return {"started": False, "busy": True, "running": _running()}
         _get_pkg()  # raise early so the endpoint reports the real error
         meta = {"scenario": scenario, "mitigation": mitigation,
                 "run_id": uuid.uuid4().hex[:12], "started_at": time.time()}
@@ -314,6 +351,7 @@ async def start_run(scenario: str = "cpu", mitigation: bool = False) -> dict[str
 
 async def _execute(state: dict[str, Any]) -> None:
     meta = state["meta"]
+    deadline = asyncio.timeout(RUN_DEADLINE_S)
     try:
         _get_pkg()
         runner_cls = importlib.import_module("faultline.engine").ExperimentRunner
@@ -323,10 +361,18 @@ async def _execute(state: dict[str, Any]) -> None:
             state["events"].append(event)
             _publish({"type": "event", **event})
 
-        report = await runner_cls(
+        runner = runner_cls(
             _spec(meta["scenario"], meta["mitigation"]), on_event, base_dir=config.FAULTLINE_DIR
-        ).run()
+        )
+        # Past the deadline the run is cancelled; the engine stops the target in its finally.
+        async with deadline:
+            report = await runner.run()
         state["final"] = report.to_dict()
+    except TimeoutError as exc:
+        state["error"] = (
+            f"it had not finished after {RUN_DEADLINE_S} s, so the server stopped it"
+            if deadline.expired() else str(exc) or "a step of the run timed out"
+        )
     except Exception as exc:  # pragma: no cover - defensive
         state["error"] = str(exc)
     finally:
@@ -348,16 +394,28 @@ def status(scenario: str = "cpu", mitigation: bool = False) -> dict[str, Any]:
     """Engine presence, current run (if any), and the saved result for a choice."""
     validate_choice(scenario, mitigation)
     store = _load_store()
+    last = store.get(_key(scenario, mitigation))
+    if last is not None:
+        # Runs saved before kill and restart lines were marked get their marks here.
+        last = {**last, "events": [_annotate(dict(e)) for e in last.get("events", [])]}
+    running = _running()
     return {
         "engine": engine_available(),
-        "busy": bool(_run is not None and not _run["done"]),
-        "running": _run["meta"] if _run is not None and not _run["done"] else None,
-        "last": store.get(_key(scenario, mitigation)),
+        "busy": running is not None,
+        "running": running,
+        "last": last,
         "slo_p95_ms": SLO_P95_MS,
+        "plan": {
+            "baseline_s": BASELINE_S,
+            "recovery_s": RECOVERY_S,
+            "interval_s": PROBE_INTERVAL_S,
+        },
         "scenarios": {
             name: {
                 "label": plan["label"],
                 "describe": plan["describe"],
+                # type, duration_s and params, so the page can state exactly what is injected
+                "fault": {**plan["fault"], "params": dict(plan["fault"]["params"])},
                 "mitigation": (
                     {k: plan["mitigation"][k] for k in ("label", "describe")}
                     if plan["mitigation"] else None

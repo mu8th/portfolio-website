@@ -19,6 +19,8 @@ SAMPLE_DIR = Path(__file__).resolve().parents[1] / "samples" / "cnc"
 MAX_POINTS = 10_000
 MAX_ENTITIES = 100
 MAX_COORD = 100_000
+#: Rapid rate assumed for cycle-time estimates (mm/min).
+RAPID_MM_PER_MIN = 5_000
 PLOT_LOCK = threading.Lock()
 Point = tuple[float, float]
 Contour = list[Point]
@@ -28,6 +30,11 @@ def _bounded(value: float) -> float:
     if not math.isfinite(value) or abs(value) > MAX_COORD:
         raise ValueError("Coordinates must be finite and within ±100,000 mm.")
     return value
+
+
+def _tidy(value: float) -> float:
+    """Round away binary noise (25.4 * 0.1 and the like) before a height is reported."""
+    return round(value, 6) + 0.0  # + 0.0 turns -0.0 into 0.0
 
 
 def _arc_points(center: Point, radius: float, start: float, sweep: float) -> Contour:
@@ -42,28 +49,34 @@ def _arc_points(center: Point, radius: float, start: float, sweep: float) -> Con
 
 
 def _plot(segments: list[dict]) -> str:
-    """Create an actual Matplotlib SVG export without global pyplot state."""
+    """Create an actual Matplotlib SVG export without global pyplot state.
+
+    A flat XY plot in the site's instrument palette: cuts in near-white, rapids
+    dim and dashed, holes as rings. Hue is not used, so the line style and the
+    marker carry the meaning.
+    """
+    night, trace, dim, label = "#0a0e24", "#eef2ff", "#7a86b6", "#a9b4de"
     with PLOT_LOCK:
-        figure = Figure(figsize=(8, 4.5), facecolor="#0c111a", layout="constrained")
+        figure = Figure(figsize=(8, 4.5), facecolor=night, layout="constrained")
         axis = figure.subplots()
-        axis.set_facecolor("#0c111a")
+        axis.set_facecolor(night)
         for segment in segments:
             points = segment["points"]
             if segment["kind"] == "drill":
-                axis.plot([points[0][0]], [points[0][1]], marker="o", markersize=6,
-                          markerfacecolor="none", markeredgecolor="#f472b6", linestyle="none")
+                axis.plot([points[0][0]], [points[0][1]], marker="o", markersize=7,
+                          markerfacecolor="none", markeredgecolor=trace, linestyle="none")
                 continue
             rapid = segment["kind"] == "rapid"
             axis.plot([p[0] for p in points], [p[1] for p in points],
-                      color="#fbbf24" if rapid else "#67e8f9",
+                      color=dim if rapid else trace,
                       linestyle="--" if rapid else "-", linewidth=1 if rapid else 1.8)
         axis.set_aspect("equal", adjustable="datalim")
-        axis.set_xlabel("X (mm)", color="#aebacc")
-        axis.set_ylabel("Y (mm)", color="#aebacc")
-        axis.tick_params(colors="#aebacc")
-        axis.grid(alpha=0.15)
+        axis.set_xlabel("X (mm)", color=label)
+        axis.set_ylabel("Y (mm)", color=label)
+        axis.tick_params(colors=label)
+        axis.grid(color="#c7d3ff", alpha=0.14)
         for spine in axis.spines.values():
-            spine.set_color("#3a4658")
+            spine.set_color("#3d4675")
         output = io.StringIO()
         figure.savefig(output, format="svg", metadata={"Date": None})
         figure.clear()
@@ -84,7 +97,6 @@ _MODAL_NOTES: dict[int, str] = {
     59: "work offset ignored",
     61: "exact-stop mode (no effect on the path)", 64: "path-blending mode (no effect on the path)",
     93: "inverse-time feed mode", 95: "feed-per-revolution mode",
-    98: "canned-cycle return mode", 99: "canned-cycle return mode",
 }
 #: G-codes whose motion cannot be previewed in work coordinates; the whole
 #: line is skipped with a note.
@@ -110,9 +122,9 @@ _IGNORED_LETTERS: dict[str, str] = {
 _QUIET_M = {0, 1, 3, 4, 5, 6, 7, 8, 9, 2, 30}
 
 
-#: Notes that cannot change the drawn XY path; everything else is a warning.
+#: Notes that cannot change the drawn path; everything else is a warning.
 _INFO_CODES = {"O", "T", "S", "H", "D", "P", "Q", "G4", "G40", "G43", "G49", "G54", "G55",
-               "G56", "G57", "G58", "G59", "G61", "G64", "G93", "G95", "G98", "G99", "drill",
+               "G56", "G57", "G58", "G59", "G61", "G64", "G93", "G95", "drill", "helix",
                "end"}
 
 
@@ -120,7 +132,7 @@ class _Notes:
     """Collect parser notes grouped by code, with the lines they occurred on.
 
     Each note has a ``level``: ``info`` when the skipped code cannot change the
-    drawn XY path (a tool change, spindle speed), ``warning`` when the preview
+    drawn path (a tool change, spindle speed), ``warning`` when the preview
     may differ from what the machine would do (cutter compensation, G28, G92).
     """
 
@@ -155,26 +167,66 @@ def _radius_center(start: list[float], end: list[float], radius: float, clockwis
 
 
 def visualize(code: str, *, export: bool = True) -> dict:
-    """Parse G-code into an XY toolpath preview with modal state.
+    """Parse G-code into a three-axis toolpath preview with modal state.
 
-    Supports G0/G1, XY arcs (G2/G3 with incremental I/J or R), G20/G21, G90/G91
-    and drilling cycles (G81-G89, drawn as holes). Codes that do not change the
-    XY path (tool changes, spindle, coolant, offsets) are skipped with a note,
-    and codes whose motion cannot be previewed (G28, G92, ...) skip their line
-    with a note, so real programs still render. The notes are returned in
-    ``warnings`` so a preview never silently drops an operation.
+    Supports G0/G1, XY arcs (G2/G3 with incremental I/J or R, helical when Z
+    changes), G20/G21, G90/G91 and drilling cycles (G81-G89 with G98/G99, drawn
+    as holes). Codes that do not change the path (tool changes, spindle,
+    coolant, offsets) are skipped with a note, and codes whose motion cannot be
+    previewed (G28, G92, ...) skip their line with a note, so real programs
+    still render. The notes are returned in ``warnings`` so a preview never
+    silently drops an operation.
+
+    Every segment carries ``points`` (XY), ``z`` (the height at its first and
+    last point; it changes evenly in between) and ``mm`` (its length, Z
+    included). A drilling segment has a single point: its ``z`` is the height
+    before and after the cycle, ``r`` is where the feed starts and ``bottom``
+    is the depth it reaches. ``bounds`` is the box the tool stays inside,
+    including the X0 Y0 Z0 position the preview assumes it starts from.
+
+    ``t`` is the estimated time at the end of each move, in seconds from the
+    start, with feed moves at their programmed feed and rapids at
+    :data:`RAPID_MM_PER_MIN`; ``cycle_seconds`` is the last of them. Both are
+    ``None`` when the estimate does not apply: a feed move with no F word yet,
+    or inverse-time (G93) or per-revolution (G95) feed.
     """
     if len(code) > 100_000 or len(code.splitlines()) > 2_000:
         raise ValueError("Use at most 2,000 lines and 100 KB of G-code.")
     position = [0.0, 0.0, 0.0]
+    low, high = [0.0, 0.0, 0.0], [0.0, 0.0, 0.0]
     motion, absolute, scale, feed, plane = 0, True, 1.0, 0.0, 17
+    feed_mode = 94
+    seconds, timed = 0.0, True
     drilling = False
+    # Canned-cycle state. The height the cycle started from, the R plane and
+    # the hole bottom stay in force until the cycle is cancelled; G98 returns
+    # to the starting height after each hole and G99 to the R plane.
+    cycle_initial = 0.0
+    cycle_r: float | None = None
+    cycle_bottom: float | None = None
+    cycle_return = 98
     segments: list[dict] = []
     rapid_mm = cut_mm = 0.0
     holes = 0
     word_pattern = re.compile(r"([A-Z])\s*([+-]?(?:\d+(?:\.\d*)?|\.\d+))")
     notes = _Notes()
     point_count = 0
+
+    def reach(x: float, y: float, z: float) -> None:
+        for i, value in enumerate((x, y, z)):
+            low[i], high[i] = min(low[i], value), max(high[i], value)
+
+    def clock(rapid: float, fed: float) -> float:
+        """Advance the estimate by a move's rapid and feed lengths; return the time."""
+        nonlocal seconds, timed
+        seconds += rapid / RAPID_MM_PER_MIN * 60
+        if fed:
+            if feed_mode == 94 and feed > 0:
+                seconds += fed / feed * 60
+            else:
+                timed = False
+        return round(seconds, 3)
+
     for line_number, raw in enumerate(code.splitlines(), 1):
         line = re.sub(r"\([^()]*\)", "", raw.split(";", 1)[0]).strip().upper()
         if not line or line == "%":
@@ -208,13 +260,21 @@ def visualize(code: str, *, export: bool = True) -> dict:
                         notes.add(f"G{g}", "arcs outside the XY plane are skipped", line_number)
                 elif g == 80:
                     drilling = False
+                elif g in (98, 99):
+                    cycle_return = int(g)
                 elif g in _DRILL_CYCLES:
+                    if not drilling:
+                        cycle_initial, cycle_r, cycle_bottom = position[2], None, None
                     drilling = True
-                    notes.add("drill", "drilling cycles are drawn as holes", line_number)
+                    notes.add("drill", "drilling cycles are drawn as holes: a rapid to the R "
+                              "plane, a feed to depth and a rapid back out (pecks and dwells "
+                              "are not shown)", line_number)
                 elif g in _SKIP_LINE_NOTES:
                     notes.add(f"G{g}", _SKIP_LINE_NOTES[g], line_number)
                     skip_line = True
                 elif g in _MODAL_NOTES or g == 94:
+                    if g in (93, 94, 95):
+                        feed_mode = int(g)
                     if g != 94:
                         notes.add(f"G{g}", _MODAL_NOTES[g], line_number)
                 else:
@@ -258,14 +318,42 @@ def visualize(code: str, *, export: bool = True) -> dict:
             point_count += 1
             if point_count > MAX_POINTS:
                 raise ValueError("Toolpath is too detailed; use at most 10,000 preview points.")
-            if math.dist(position[:2], target[:2]) > 1e-9:
-                segments.append({"points": [position[:2], target[:2]], "kind": "rapid",
-                                 "line": line_number, "motion": "G0", "feed": feed})
-                rapid_mm += math.dist(position[:2], target[:2])
-            segments.append({"points": [target[:2]], "kind": "drill", "line": line_number,
-                             "motion": "cycle", "feed": feed})
+            # In a cycle, R and Z are the retract plane and the hole bottom,
+            # not a move. With G91 they are measured from the starting height
+            # and from the R plane.
+            if "R" in values:
+                cycle_r = _bounded(values["R"] * scale + (0 if absolute else cycle_initial))
+            if "Z" in values:
+                base = cycle_initial if cycle_r is None else cycle_r
+                cycle_bottom = _bounded(values["Z"] * scale + (0 if absolute else base))
+            hole, height = target[:2], position[2]
+            travel = math.dist(position[:2], hole)
+            if travel > 1e-9:
+                segments.append({"points": [position[:2], hole], "kind": "rapid",
+                                 "line": line_number, "motion": "G0", "feed": feed,
+                                 "z": [_tidy(height), _tidy(height)], "mm": round(travel, 4),
+                                 "t": clock(travel, 0)})
+                rapid_mm += travel
+                reach(position[0], position[1], height)
+            top = height if cycle_r is None else cycle_r
+            if cycle_bottom is None:
+                notes.add("depth", "drilling cycle has no Z depth; the hole is drawn with "
+                          "no depth", line_number)
+            bottom = top if cycle_bottom is None else cycle_bottom
+            after = cycle_r if cycle_return == 99 and cycle_r is not None else cycle_initial
+            approach, plunge, retract = abs(height - top), abs(top - bottom), abs(after - bottom)
+            segments.append({"points": [hole], "kind": "drill", "line": line_number,
+                             "motion": "cycle", "feed": feed,
+                             "z": [_tidy(height), _tidy(after)], "r": _tidy(top),
+                             "bottom": _tidy(bottom),
+                             "mm": round(approach + plunge + retract, 4),
+                             "t": clock(approach + retract, plunge)})
+            rapid_mm += approach + retract
+            cut_mm += plunge
             holes += 1
-            position = [target[0], target[1], position[2]]
+            for level in (height, top, bottom, after):
+                reach(hole[0], hole[1], level)
+            position = [hole[0], hole[1], after]
             continue
         points = [position[:2], target[:2]]
         distance = math.dist(position, target)
@@ -274,7 +362,8 @@ def visualize(code: str, *, export: bool = True) -> dict:
                 position = target
                 continue
             if target[2] != position[2]:
-                notes.add("helix", "helical arcs are drawn without their Z change", line_number)
+                notes.add("helix", "helical arc: Z changes evenly along the arc",
+                          line_number)
             center = None
             if "R" in values and not any(k in values for k in "IJ"):
                 center = _radius_center(position, target, values["R"] * scale, motion == 2)
@@ -299,24 +388,37 @@ def visualize(code: str, *, export: bool = True) -> dict:
                 sweep = math.tau if motion == 3 else -math.tau
             points = _arc_points(center, radius, start, sweep)
             points[0], points[-1] = position[:2], target[:2]
-            distance = radius * abs(sweep)
+            # The length of a helix: its arc and its climb are perpendicular.
+            distance = math.hypot(radius * abs(sweep), target[2] - position[2])
         point_count += len(points)
         if point_count > MAX_POINTS:
             raise ValueError("Toolpath is too detailed; use at most 10,000 preview points.")
         if distance > 1e-9:
             kind = "rapid" if motion == 0 else "cut"
             segments.append({"points": points, "kind": kind, "line": line_number,
-                             "motion": f"G{motion}", "feed": feed})
+                             "motion": f"G{motion}", "feed": feed,
+                             "z": [_tidy(position[2]), _tidy(target[2])],
+                             "mm": round(distance, 4),
+                             "t": clock(distance, 0) if kind == "rapid" else clock(0, distance)})
             if kind == "rapid":
                 rapid_mm += distance
             else:
                 cut_mm += distance
+            for x, y in points:
+                reach(x, y, position[2])
+            reach(target[0], target[1], target[2])
         position = target
     if not segments:
         raise ValueError("No supported motion found. Add a G0/G1/G2/G3 toolpath.")
+    if not timed:
+        for segment in segments:
+            segment["t"] = None
     result = {"segments": segments, "cut_mm": round(cut_mm, 3),
               "rapid_mm": round(rapid_mm, 3), "moves": len(segments), "holes": holes,
-              "units": "mm", "warnings": notes.as_list()}
+              "units": "mm", "warnings": notes.as_list(),
+              "bounds": {axis: [round(low[i], 4), round(high[i], 4)]
+                         for i, axis in enumerate("xyz")},
+              "cycle_seconds": segments[-1]["t"], "rapid_mm_per_min": RAPID_MM_PER_MIN}
     if export:
         result["svg"] = _plot(segments)
     return result
@@ -335,6 +437,12 @@ def _primitive(entity) -> Contour:
 
 def extract_dxf(text: str) -> tuple[list[Contour], dict]:
     """Read planar millimetre DXF geometry with ezdxf, rejecting partial conversion."""
+    contours, counts, _ = _read_dxf(text)
+    return contours, counts
+
+
+def _read_dxf(text: str) -> tuple[list[Contour], dict, list[str]]:
+    """The contours of a drawing, its entity counts and each contour's entity type."""
     if len(text) > 500_000:
         raise ValueError("Use an ASCII DXF smaller than 500 KB.")
     import ezdxf  # deferred: only DXF routes need it
@@ -351,12 +459,15 @@ def extract_dxf(text: str) -> tuple[list[Contour], dict]:
     supported = {"LINE", "LWPOLYLINE", "CIRCLE", "ARC"}
     unsupported = sorted({e.dxftype() for e in entities} - supported)
     if unsupported:
-        raise ValueError("Unsupported DXF entities: " + ", ".join(unsupported))
+        raise ValueError("Unsupported DXF entities: " + ", ".join(unsupported)
+                         + ". Use LINE, LWPOLYLINE, ARC and CIRCLE only.")
     contours: list[Contour] = []
     counts: dict[str, int] = {}
+    kinds: list[str] = []
     for entity in entities:
         kind = entity.dxftype()
         counts[kind] = counts.get(kind, 0) + 1
+        kinds.append(kind)
         if tuple(entity.dxf.get("extrusion", (0, 0, 1))) != (0, 0, 1):
             raise ValueError("Use geometry on the XY plane with the default extrusion.")
         if kind == "LWPOLYLINE":
@@ -386,11 +497,14 @@ def extract_dxf(text: str) -> tuple[list[Contour], dict]:
         contours.append(points)
         if sum(map(len, contours)) > MAX_POINTS:
             raise ValueError("Drawing exceeds 10,000 preview points.")
-    return contours, counts
+    return contours, counts, kinds
 
 
-#: Rapid rate assumed for cycle-time estimates (mm/min).
-RAPID_MM_PER_MIN = 5_000
+#: Feed the optimizer's programs are written with (mm/min); only their order differs.
+ROUTE_FEED = 600
+#: G-code coordinates are written to four decimals, so a vertex comes back at
+#: most half a step off on each axis: under this distance from where it was drawn.
+ROUND_TRIP_TOLERANCE_MM = 1e-4
 
 
 def _program(
@@ -431,23 +545,88 @@ def sample(name: str) -> str:
     return (SAMPLE_DIR / f"{name}.dxf").read_text()
 
 
+def _contour_error(contour: Contour, feeds: list[dict], depth: float) -> float | None:
+    """How far the parsed feed moves of one contour stray from its drawing.
+
+    ``feeds`` are the contour's feed moves in program order: the plunge, then
+    one move per vertex. Returns the largest distance between a drawn vertex
+    and the move that reaches it, or ``None`` if a vertex is missing, extra,
+    out of order or not at the cutting depth.
+    """
+    if not feeds:
+        return None
+    plunge, cuts = feeds[0], feeds[1:]
+    if abs(plunge["z"][1] + depth) > ROUND_TRIP_TOLERANCE_MM or any(
+            abs(z + depth) > ROUND_TRIP_TOLERANCE_MM for cut in cuts for z in cut["z"]):
+        return None
+    worst = math.dist(plunge["points"][0], contour[0])
+    reached, done = contour[0], 0
+    for vertex in contour[1:]:
+        if done < len(cuts) and math.dist(vertex, cuts[done]["points"][-1]) <= (
+                ROUND_TRIP_TOLERANCE_MM):
+            worst = max(worst, math.dist(vertex, cuts[done]["points"][-1]))
+            reached, done = vertex, done + 1
+        elif math.dist(vertex, reached) > ROUND_TRIP_TOLERANCE_MM:
+            return None
+        # otherwise a repeated vertex: its G1 moves nowhere, so there is no move
+    if done != len(cuts) or worst > ROUND_TRIP_TOLERANCE_MM:
+        return None
+    return worst
+
+
+def _round_trip(contours: list[Contour], spans: list[list[int]], kinds: list[str],
+                segments: list[dict], depth: float) -> tuple[list[dict], dict]:
+    """Check the parsed program against the drawing it was generated from.
+
+    The preview comes from parsing the generated G-code, not from the DXF, so
+    this closes the loop: every vertex of every contour has to come back, in
+    order, as the end of a feed move at the cutting depth. Returns one summary
+    per contour and the overall result.
+    """
+    info: list[dict] = []
+    matched, worst, index = 0, 0.0, 0
+    for contour, (first, last), kind in zip(contours, spans, kinds, strict=True):
+        while index < len(segments) and segments[index]["line"] < first:
+            index += 1
+        feeds: list[dict] = []
+        while index < len(segments) and segments[index]["line"] <= last:
+            if segments[index]["kind"] == "cut":
+                feeds.append(segments[index])
+            index += 1
+        error = _contour_error(contour, feeds, depth)
+        if error is not None:
+            matched += 1
+            worst = max(worst, error)
+        info.append({"kind": kind, "moves": max(len(feeds) - 1, 0),
+                     "cut_mm": round(sum(move["mm"] for move in feeds[1:]), 3),
+                     "matches": error is not None})
+    return info, {"matched": matched, "contours": len(contours),
+                  "max_error_mm": round(worst, 6),
+                  "tolerance_mm": ROUND_TRIP_TOLERANCE_MM}
+
+
 def convert(text: str, feed: float = 600, depth: float = 1.0, safe_z: float = 5.0) -> dict:
     """Convert DXF geometry to a G-code program and its preview.
 
     ``contour_lines`` gives each contour's first and last G-code line, so a UI
-    can link a drawn contour to the code that cuts it.
+    can link a drawn contour to the code that cuts it. ``contour_info`` has
+    each contour's entity type, number of cutting moves and cut length, and
+    ``round_trip`` says how many contours the parsed program reproduces (see
+    :func:`_round_trip`). The preview, its per-move times and its
+    ``cycle_seconds`` come from parsing the generated program.
     """
-    contours, counts = extract_dxf(text)
+    contours, counts, kinds = _read_dxf(text)
     code, spans = _program(contours, feed, depth, safe_z)
     # Conversion can have more lines than an edited visualizer program.
     if len(code.splitlines()) > 2_000:
         raise ValueError("Converted drawing exceeds 2,000 G-code lines. Simplify the DXF.")
     preview = visualize(code, export=False)
-    return {"contours": contours, "contour_lines": spans, "entities": counts, "gcode": code,
+    info, round_trip = _round_trip(contours, spans, kinds, preview["segments"], depth)
+    minutes = cycle_minutes(preview["cut_mm"], preview["rapid_mm"], feed)
+    return {**preview, "contours": contours, "contour_lines": spans, "contour_info": info,
+            "round_trip": round_trip, "entities": counts, "gcode": code,
             "entity_count": sum(counts.values()), "feed": feed, "depth": depth,
-            "safe_z": safe_z, "rapid_mm_per_min": RAPID_MM_PER_MIN,
-            "cycle_minutes": round(cycle_minutes(preview["cut_mm"], preview["rapid_mm"], feed), 2),
-            **preview}
+            "safe_z": safe_z, "cycle_minutes": round(minutes, 2)}
 
 
 def _travel(contours: list[Contour], start: Point = (0, 0)) -> float:
@@ -542,12 +721,22 @@ def random_layout(seed: int, count: int = 12) -> list[Contour]:
     return contours
 
 
+def _cut_geometry(segments: list[dict]) -> list[tuple]:
+    """A program's feed moves with their order ignored: what reordering must not change."""
+    return sorted((tuple(map(tuple, s["points"])), tuple(s["z"]))
+                  for s in segments if s["kind"] == "cut")
+
+
 def _route(contours: list[Contour], order: list[int]) -> dict:
+    """Write the program that cuts ``contours`` in ``order`` and parse it back."""
     ordered = [contours[i] for i in order]
-    code = generate_gcode(ordered)
+    code = generate_gcode(ordered, feed=ROUTE_FEED)
     preview = visualize(code, export=False)
+    cuts = _cut_geometry(preview["segments"])
     return {"segments": preview["segments"], "rapid_mm": round(_travel(ordered), 3),
-            "order": [i + 1 for i in order], "gcode": code}
+            "order": [i + 1 for i in order], "gcode": code,
+            "cycle_seconds": preview["cycle_seconds"], "bounds": preview["bounds"],
+            "cuts": cuts, "feed_moves": len(cuts)}
 
 
 def optimize_contours(contours: list[Contour], algorithm: str = "nearest") -> dict:
@@ -555,35 +744,52 @@ def optimize_contours(contours: list[Contour], algorithm: str = "nearest") -> di
 
     ``algorithm`` is one of :data:`ALGORITHMS` or ``"all"``, which also returns
     every algorithm's route for comparison. The original order is kept if a
-    heuristic would make XY rapid travel worse.
+    heuristic would make XY rapid travel worse; ``tried_mm`` is what the
+    heuristic's own order would have travelled.
+
+    Each route is checked, not assumed: its program is parsed back and its
+    feed moves compared with the original program's (``cuts_unchanged``).
+    ``cycle_seconds`` is the parser's estimate for the route's program at
+    :data:`ROUTE_FEED` and :data:`RAPID_MM_PER_MIN`, the same model the
+    visualizer and the converter use.
     """
     if algorithm != "all" and algorithm not in ALGORITHMS:
         raise ValueError("Choose nearest, x-sort, two-opt or all.")
     original = _travel(contours)
-    routes = {}
     identity = list(range(len(contours)))
+    before = _route(contours, identity)
+    routes = {}
     for name, (label, fn) in ALGORITHMS.items():
         order = fn(contours)
-        kept = _travel([contours[i] for i in order]) > original + 1e-8
+        tried = _travel([contours[i] for i in order])
+        kept = tried > original + 1e-8
         route = _route(contours, identity if kept else order)
         routes[name] = {**route, "label": label, "kept_original": kept,
+                        "tried_mm": round(tried, 3),
+                        "cuts_unchanged": route["cuts"] == before["cuts"],
+                        "saved_mm": round(original - route["rapid_mm"], 3),
                         "saved_pct": round(100 * (original - route["rapid_mm"]) / original, 2)
                         if original else 0}
     chosen = (min(routes, key=lambda n: routes[n]["rapid_mm"]) if algorithm == "all"
               else algorithm)
     best = routes[chosen]
-    before = visualize(generate_gcode(contours), export=False)
     cut = sum(sum(math.dist(a, b) for a, b in zip(c, c[1:], strict=False)) for c in contours)
     result = {"before": before["segments"], "after": best["segments"],
               "before_mm": round(original, 3), "after_mm": best["rapid_mm"],
-              "saved_mm": round(original - best["rapid_mm"], 3),
+              "saved_mm": best["saved_mm"],
               "saved_pct": best["saved_pct"], "cut_mm": round(cut, 3),
               "contour_count": len(contours), "order": best["order"],
               "kept_original": best["kept_original"], "gcode": best["gcode"],
-              "algorithm": chosen}
+              "algorithm": chosen, "bounds": before["bounds"],
+              "before_seconds": before["cycle_seconds"],
+              "after_seconds": best["cycle_seconds"],
+              "cuts_unchanged": best["cuts_unchanged"], "feed_moves": before["feed_moves"],
+              "feed": ROUTE_FEED, "rapid_mm_per_min": RAPID_MM_PER_MIN}
     if algorithm == "all":
-        result["routes"] = {name: {k: r[k] for k in ("label", "rapid_mm", "saved_pct", "order",
-                                                    "kept_original", "segments")}
+        result["routes"] = {name: {k: r[k] for k in ("label", "rapid_mm", "saved_mm",
+                                                    "saved_pct", "order", "kept_original",
+                                                    "tried_mm", "cuts_unchanged",
+                                                    "cycle_seconds", "segments")}
                             for name, r in routes.items()}
     return result
 

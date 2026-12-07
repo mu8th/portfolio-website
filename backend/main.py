@@ -11,6 +11,7 @@ Endpoints
 * ``GET  /api/summary``           -- hero snapshot (cached for 10 minutes).
 * ``GET  /api/contract``          -- v1.2.0 -> v1.3.0 compatibility diff + both specs.
 * ``POST /api/contract``          -- diff an edited v1.3.0 against v1.2.0.
+* ``POST /api/contract/edit``     -- diff the demo editor's text; unreadable text is a 200 INVALID.
 * ``POST /api/contract/validate`` -- validate a response body (contract tester engine).
 * ``GET  /api/profile``           -- profile the order report with chosen fixes.
 * ``GET  /api/scan``              -- graded scan of the labeled vulnerable sample app.
@@ -19,6 +20,9 @@ Endpoints
 * ``GET  /api/chaos``             -- saved FaultLine result for a scenario + run state.
 * ``POST /api/chaos/run``         -- start a FaultLine experiment (one at a time).
 * ``WS   /ws/chaos``              -- live experiment frames (replay first).
+* ``GET  /api/worldline/scenarios`` -- WorldLine's scenarios and planted bugs.
+* ``POST /api/worldline/explore`` -- run a range of seeds of a scenario (the bug hunt).
+* ``POST /api/worldline/shrink``  -- shrink a failing seed to its smallest schedule.
 * ``/api/cnc/*``                  -- the three CNC demos (see ``cnc_api``).
 
 Every data endpoint degrades gracefully: if an engine or repo is missing it
@@ -51,6 +55,7 @@ from .services import (
     rag,
     repo_stats,
     vuln_scan,
+    worldline,
 )
 from .services.repo_stats import StatsPayload
 
@@ -81,6 +86,7 @@ def health() -> dict:
             "samples": (config.SAMPLES_DIR / contract_diff.OLD_FILE).exists(),
             "code_rag": _code_rag_up(),
             "faultline": (config.FAULTLINE_PKG / "__init__.py").exists(),
+            "worldline": worldline.available(),
         },
     }
 
@@ -133,7 +139,7 @@ def summary() -> dict:
                  "ci_workflows": 0}
         value = {
             "status": "operational",
-            "live_demos": 8,
+            "live_demos": 9,
             "projects_shipped": int(s.get("projects_shipped", 0) or 0),
             "python_lines": int(s.get("python_lines", 0) or 0),
             "test_functions": int(s.get("test_functions", 0) or 0),
@@ -177,6 +183,24 @@ def contract_edited(body: SpecInput) -> dict:
         return contract_diff.diff_specs(body.spec).to_dict()
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.post("/api/contract/edit", dependencies=[Depends(limit("contract", 40, 60))])
+def contract_live_edit(body: SpecInput) -> dict:
+    """Diff the demo editor's text against the bundled v1.2.0.
+
+    Text that is not a readable spec is an ordinary state while someone types,
+    so it is answered with ``{"status": "INVALID", "error", "line"}`` and a 200
+    instead of the 422 of ``POST /api/contract``, which browsers log as a
+    failed request on every pause. A readable edit also says whether it can be
+    the contract a response is validated against (``validation``).
+    """
+    try:
+        result = contract_diff.diff_specs(body.spec).to_dict()
+    except ValueError as exc:
+        return {"status": "INVALID", "error": str(exc), "line": getattr(exc, "line", None),
+                "changes": [], "breaking_count": 0, "non_breaking_count": 0}
+    return {**result, "validation": contract_validate.as_contract(body.spec)}
 
 
 @app.post("/api/contract/validate", dependencies=[Depends(limit("contract", 40, 60))])
@@ -246,9 +270,9 @@ def rag_ask(body: dict) -> dict:
     question = str(body.get("question", ""))[:240] if isinstance(body, dict) else ""
     try:
         return rag.ask(question)
-    except Exception as exc:  # pragma: no cover - defensive
+    except Exception:  # pragma: no cover - defensive
         logger.exception("rag ask failed")
-        return {"status": "ERROR", "error": str(exc), "answer": "",
+        return {"status": "ERROR", "error": "The CodeRAG demo failed on the server.", "answer": "",
                 "sources": [], "model": "n/a", "latency_ms": 0}
 
 
@@ -297,6 +321,37 @@ async def ws_chaos(websocket: WebSocket) -> None:
     except Exception:  # pragma: no cover - defensive
         logger.exception("chaos ws stream failed")
         return
+
+
+# ── WorldLine ─────────────────────────────────────────────────────────────
+
+
+async def _worldline(command: str, body: dict | None) -> dict:
+    try:
+        return await worldline.call(command, body or {})
+    except worldline.WorldLineError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        logger.warning("worldline %s failed: %s", command, exc)
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+@app.get("/api/worldline/scenarios")
+async def worldline_scenarios() -> dict:
+    """WorldLine's scenarios, with each planted bug's rule, story and fix."""
+    return await _worldline("scenarios", {})
+
+
+@app.post("/api/worldline/explore", dependencies=[Depends(limit("wl-explore", 90, 60))])
+async def worldline_explore(body: dict | None = None) -> dict:
+    """Run a range of seeds of one scenario: one step of a bug hunt."""
+    return await _worldline("explore", body)
+
+
+@app.post("/api/worldline/shrink", dependencies=[Depends(limit("wl-shrink", 12, 60))])
+async def worldline_shrink(body: dict | None = None) -> dict:
+    """Shrink a failing seed to the smallest schedule that still fails the same way."""
+    return await _worldline("shrink", body)
 
 
 class _PublicStaticFiles(StaticFiles):

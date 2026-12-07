@@ -13,8 +13,8 @@ jobs:
       - uses: actions/checkout@v4
 
       # The demo backend reuses the sibling projects' real code (the profiler
-      # decorator, the scanner engine, the contract tester's enforcer and the
-      # FaultLine package), so the tests need those repos available. They are
+      # decorator, the scanner engine, the contract tester's enforcer, the
+      # FaultLine package and WorldLine), so the tests need those repos available. They are
       # checked out under vendor/ and pointed to via PORTFOLIO_SERVER_DIR,
       # mirroring the server's sibling-repo layout. All are public; two were
       # renamed on GitHub (perf-profiler, vuln-scanner).
@@ -41,6 +41,12 @@ jobs:
         with:
           repository: mu8th/faultline
           path: vendor/faultline
+
+      - name: Check out worldline (deterministic simulator)
+        uses: actions/checkout@v4
+        with:
+          repository: mu8th/worldline
+          path: vendor/worldline
 
       - uses: actions/setup-python@v5
         with:

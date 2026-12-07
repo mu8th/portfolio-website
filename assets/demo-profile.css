@@ -1,0 +1,171 @@
+/* Performance Profiler: a ladder of measured runs, one bar per run, joined
+   by projection lines, with the advice for the next fix and the profiler's
+   own numbers under it. Shared controls and tokens come from styles.css. */
+
+/* ── Head: the display numbers, the scale, the output check ─────────── */
+
+/* Wide: the figures' tops line up with the scale control, and the note under
+   the control has room for three lines, so the head keeps its shape when the
+   note grows (see scaleNote in demo-profile.js). */
+.prof-head {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start;
+  gap: 1rem 2rem; margin-bottom: 1.25rem;
+}
+.prof-figures { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.9rem 3rem; padding-top: 1.55rem; }
+.prof-figure-num {
+  display: block; font-stretch: 125%; font-weight: 800; letter-spacing: -0.025em; line-height: 0.95;
+  font-size: clamp(2.1rem, 4.4vw, 3.2rem); font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.prof-figure-label { display: block; margin-top: 0.45rem; color: var(--fg-2); font-size: 0.9rem; }
+.prof-scale { grid-column: 2; grid-row: 1 / 3; display: grid; gap: 0.35rem; justify-items: start; align-content: start; }
+.prof-scale-label { color: var(--fg-2); font-size: 0.84rem; font-weight: 520; }
+.prof-scale .segmented button { white-space: nowrap; }
+/* Under the figures, beside the scale control and its note. */
+.prof-check {
+  grid-column: 1; grid-row: 2; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 0.55rem;
+  color: var(--fg-2); font-size: 0.86rem;
+}
+.prof-check code { color: var(--fg); font-size: 0.78rem; overflow-wrap: anywhere; }
+.prof-lamp { width: 0.55rem; height: 0.55rem; margin-top: 0.42em; border-radius: 50%; background: var(--fg-3); }
+.prof-check.is-same .prof-lamp { background: var(--pass); box-shadow: 0 0 0 3px var(--tint-pass); }
+.prof-check.is-changed { color: var(--fail); }
+.prof-check.is-changed .prof-lamp { background: var(--fail); }
+
+/* ── The ladder: rows of text in a well, bars drawn on one canvas ──────
+   Narrow: each run's words sit above its bar. Wide: in a column beside it,
+   so the bars stack close enough for the projection lines between them. */
+
+.prof-ladder {
+  position: relative; margin: 0; padding: 0.4rem 0.75rem 0.55rem 0.35rem;
+  border-radius: var(--r-control); background: var(--well); box-shadow: inset 0 0 0 1px var(--rule);
+}
+.prof-canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; pointer-events: none; }
+.prof-axis, .prof-run {
+  position: relative; z-index: 1; display: grid;
+  grid-template-columns: 1.1rem minmax(0, 1fr) auto; column-gap: 0.5rem; padding-inline: 0.45rem;
+}
+.prof-axis { height: 2rem; color: var(--fg-3); font-size: 0.8rem; line-height: 1.2; }
+.prof-axis-head, .prof-axis-total { display: none; }
+.prof-axis-track { grid-column: 2 / 4; }
+.prof-runs { position: relative; z-index: 1; display: grid; row-gap: 0.7rem; }
+.prof-run {
+  width: 100%; padding-block: 0.5rem 0.3rem; row-gap: 0.5rem;
+  border: 0; border-radius: 0; background: transparent; color: var(--fg);
+  font-size: 0.92rem; line-height: 1.35; text-align: left;
+}
+@media (hover: hover) {
+  .prof-run:not(.is-pending):hover .prof-run-n, .prof-run:not(.is-pending):hover .prof-run-title { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.2em; }
+}
+/* The run being measured: words only, until its measurement arrives. */
+.prof-run.is-pending, .prof-run.is-pending .prof-run-step { color: var(--fg-3); }
+/* The run read out below the chart is marked with a rule, as a highlighted code line is. */
+.prof-run[aria-checked="true"] { box-shadow: inset 2px 0 0 var(--fg); }
+.prof-run-n { grid-column: 1; grid-row: 1; color: var(--fg-3); font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; }
+.prof-run[aria-checked="true"] .prof-run-n { color: var(--fg); }
+/* Narrow: the title shares its line with the total, everything else spans under both. */
+.prof-run-what { display: contents; }
+.prof-run-title { grid-column: 2; grid-row: 1; min-width: 0; }
+.prof-run-title code { font-size: 0.8rem; }
+.prof-run-step { grid-column: 2 / 4; color: var(--fg-2); font-variant-numeric: tabular-nums; }
+.prof-run-step b { color: var(--fg); font-weight: 650; }
+.prof-run-total { grid-column: 3; grid-row: 1; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
+.prof-run.is-growing .prof-run-total { visibility: hidden; }
+.prof-flag { grid-column: 2 / 4; font-size: 0.84rem; }
+.prof-flag.is-warn { color: var(--warn); }
+.prof-flag.is-fail { color: var(--fail); }
+/* The bar and its segment labels; the canvas draws into this space. */
+.prof-run-slot { grid-column: 2 / 4; display: block; height: 2.2rem; margin-top: 0.2rem; }
+.prof-empty { position: relative; z-index: 1; display: grid; justify-items: center; gap: 0.9rem; padding: 2.6rem 1rem 2.8rem; color: var(--fg-2); text-align: center; }
+.prof-empty p { max-width: 34rem; }
+
+@media (min-width: 900px) {
+  .prof-ladder { padding: 0.5rem 1rem 0.6rem 0.5rem; }
+  .prof-axis, .prof-run { grid-template-columns: 1.3rem 14.5rem minmax(0, 1fr) 4.6rem; column-gap: 1.1rem; padding-inline: 0.55rem; }
+  .prof-axis { height: 2.3rem; align-items: end; padding-bottom: 0.55rem; }
+  .prof-axis-head, .prof-axis-total { display: block; }
+  .prof-axis-head { grid-column: 2; }
+  .prof-axis-track { grid-column: 3; align-self: stretch; margin-bottom: -0.55rem; }
+  .prof-axis-total { grid-column: 4; text-align: right; }
+  /* Room between bars for the projection lines to fall from one run to the next. */
+  .prof-runs { row-gap: 2.1rem; }
+  .prof-run { padding-block: 0.45rem 0.2rem; }
+  .prof-run-what { grid-column: 2; grid-row: 1; display: grid; row-gap: 0.1rem; align-content: start; min-width: 0; }
+  .prof-run-title, .prof-run-step, .prof-flag { grid-column: auto; grid-row: auto; }
+  .prof-run-slot { grid-column: 3; grid-row: 1; height: 2.6rem; margin-top: 0; }
+  .prof-run-total { grid-column: 4; }
+}
+
+/* ── Legend ──────────────────────────────────────────────────────────── */
+
+.prof-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem 1.4rem; margin-top: 0.75rem; color: var(--fg-2); font-size: 0.84rem; }
+.prof-key { display: inline-flex; align-items: center; gap: 0.5rem; }
+.prof-key::before { content: ''; flex: none; width: 1.05rem; height: 0.75rem; box-sizing: border-box; }
+.prof-key-cpu::before { background: #eef2ff; }
+.prof-key-wait::before { background: repeating-linear-gradient(135deg, #ffa53d 0 1.5px, rgba(255, 165, 61, 0.16) 1.5px 5px); }
+.prof-key-open::before { background: rgba(238, 242, 255, 0.13); border: 1px solid rgba(238, 242, 255, 0.7); }
+/* A drawn diagonal, the same 1px line the chart joins runs with. */
+.prof-key-link::before {
+  background: linear-gradient(to top right, transparent calc(50% - 0.75px), rgba(199, 211, 255, 0.6) calc(50% - 0.5px),
+    rgba(199, 211, 255, 0.6) calc(50% + 0.5px), transparent calc(50% + 0.75px));
+}
+/* The wedge between two runs: the fixed function's span before, narrowing to its span after. */
+.prof-key-wedge::before { background: rgba(199, 211, 255, 0.24); clip-path: polygon(0 0, 100% 0, 64% 100%, 40% 100%); }
+/* What the scale control's choice means for the axis, under the control. */
+.prof-axis-note { width: 17rem; max-width: 100%; min-height: 4.2em; color: var(--fg-3); font-size: 0.84rem; line-height: 1.4; }
+
+/* ── Below the ladder: what to fix next, and the profiler's numbers ──── */
+
+.prof-lower { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.75rem 3rem; margin-top: 1.6rem; }
+/* Side by side only where the table's six columns fit their half (about 500px). */
+@media (min-width: 1200px) { .prof-lower { grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); align-items: start; } }
+.prof-advice { font-size: 1.02rem; line-height: 1.5; max-width: 42rem; }
+.prof-advice strong { font-weight: 680; }
+.prof-advice code, .prof-why code, .prof-lesson code { font-size: 0.8em; }
+.prof-why { margin-top: 0.55rem; max-width: 42rem; color: var(--fg-2); font-size: 0.93rem; }
+.prof-lesson { margin-bottom: 0.85rem; padding-left: 0.85rem; border-left: 2px solid var(--rule-2); color: var(--fg-2); font-size: 0.93rem; max-width: 42rem; }
+.prof-error { margin-bottom: 0.9rem; }
+.prof-error.is-limit { border-left-color: var(--warn); background: var(--tint-warn); }
+.prof .status.is-limit { color: var(--warn); }
+.prof .status.is-limit::before { background: var(--warn); }
+.prof-next .row-actions { margin-top: 1rem; }
+.prof-alt { margin-top: 0.75rem; color: var(--fg-2); font-size: 0.9rem; }
+.prof-alt .link-btn { padding: 0; font-size: inherit; }
+.prof-alt .link-btn code { font-size: 0.8rem; }
+
+.prof-readout-title { margin-bottom: 0.45rem; font-size: 0.95rem; font-weight: 650; letter-spacing: 0; line-height: 1.35; }
+.prof-readout-title code { font-size: 0.8rem; font-weight: 500; }
+.prof-table-wrap { overflow-x: auto; }
+.prof-table { width: 100%; border-collapse: collapse; font-size: 0.88rem; font-variant-numeric: tabular-nums; }
+.prof-table th, .prof-table td { padding: 0.45rem 0 0.45rem 0.9rem; border-bottom: 1px solid var(--rule); text-align: right; white-space: nowrap; }
+.prof-table thead th { padding-top: 0.2rem; color: var(--fg-2); font-size: 0.8rem; font-weight: 520; }
+.prof-table th:first-child { padding-left: 0; text-align: left; }
+.prof-table tbody th { font-weight: 400; }
+.prof-table tbody th code { font-size: 0.78rem; }
+/* A fix being in is a state, not a verdict: whether it worked is the measurement, so no hue. */
+.prof-fixed { margin-left: 0.45rem; color: var(--fg-2); font-size: 0.8rem; font-weight: 620; }
+.prof-sub, .prof-unit-head { display: none; }
+.prof-sub { color: var(--fg-3); font-size: 0.92em; }
+/* One note across the CPU and waiting columns where the clock cannot split a call. */
+.prof-table td.prof-na { color: var(--fg-3); text-align: center; }
+.prof-note { margin-top: 0.65rem; color: var(--fg-3); font-size: 0.82rem; line-height: 1.5; }
+
+@media (max-width: 639px) {
+  .prof-head { grid-template-columns: minmax(0, 1fr); }
+  .prof-scale, .prof-check { grid-column: 1; grid-row: auto; }
+  .prof-figures { gap: 0.9rem 2rem; padding-top: 0; }
+  .prof-axis-note { width: auto; min-height: 0; }
+  .prof-run { font-size: 0.88rem; }
+  /* Five columns fit a phone: units move into the headings, the query count
+     moves under each function's name, and a heading or note may wrap. */
+  .prof-table { font-size: 0.8rem; }
+  .prof-table th, .prof-table td { padding-left: 0.45rem; }
+  .prof-table thead th { font-size: 0.72rem; white-space: normal; vertical-align: bottom; }
+  .prof-table tbody th code { display: block; font-size: 0.7rem; }
+  .prof-table .prof-fixed { margin-left: 0; }
+  .prof-sub { display: inline; }
+  .prof-unit-head { display: block; color: var(--fg-3); }
+  .prof-unit, .prof-col-q { display: none; }
+  .prof-table td.prof-na { white-space: normal; text-wrap: balance; }
+  /* Should a wider font still overflow, the table scrolls with the names in view. */
+  .prof-table th:first-child { position: sticky; left: 0; z-index: 1; padding-right: 0.5rem; background: var(--bg); }
+}

@@ -1,16 +1,22 @@
-/* Portfolio core: API access shared by every demo, the live results board,
+/* Portfolio core: API access shared by every demo, the results index,
    navigation state and the contact actions. Each demo lives in its own file
    under assets/ and uses window.Portfolio from here. */
 (function () {
   'use strict';
 
-  var reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+  var reducedMotion = motionQuery.matches;
 
-  // Same origin behind the reverse proxy; the backend's own port when the
-  // static site is served separately during development (e.g. :8080).
-  var API = (location.protocol === 'https:' || location.port === '' ||
-             location.port === '80' || location.port === '8085')
-    ? '' : location.protocol + '//' + location.hostname + ':8085';
+  // Same origin whenever the backend serves the page (production, and local
+  // runs on any port). Only a bare static server on :8080 has no API of its
+  // own, so there the backend's default port is used.
+  var SEPARATE = location.port === '8080';
+  var API = SEPARATE ? location.protocol + '//' + location.hostname + ':8085' : '';
+
+  function wsUrl(path) {
+    var scheme = location.protocol === 'https:' ? 'wss://' : 'ws://';
+    return scheme + (SEPARATE ? location.hostname + ':8085' : location.host) + path;
+  }
 
   function request(path, options) {
     var controller = new AbortController();
@@ -42,7 +48,7 @@
     }).finally(function () { clearTimeout(timer); });
   }
 
-  // One request per key per page view, shared by the results board and the
+  // One request per key per page view, shared by the results index and the
   // demo that owns the data.
   var memo = {};
   function shared(key, make) {
@@ -58,7 +64,7 @@
     });
   }
 
-  function onVisible(element, callback) {
+  function onVisible(element, callback, margin) {
     if (!element) return;
     if (!('IntersectionObserver' in window)) { callback(); return; }
     var observer = new IntersectionObserver(function (entries) {
@@ -66,8 +72,29 @@
         observer.disconnect();
         callback();
       }
-    }, { rootMargin: '300px 0px' });
+    }, { rootMargin: margin || '300px 0px' });
     observer.observe(element);
+  }
+
+  // Calls back with true while any part of the element is on screen and the
+  // tab is visible, false otherwise. Animations use it to stop when unseen.
+  function whileVisible(element, callback) {
+    var onScreen = false;
+    var last = null;
+    function update() {
+      var now = onScreen && !document.hidden;
+      if (now !== last) { last = now; callback(now); }
+    }
+    if ('IntersectionObserver' in window) {
+      new IntersectionObserver(function (entries) {
+        onScreen = entries[entries.length - 1].isIntersecting;
+        update();
+      }, { rootMargin: '80px 0px' }).observe(element);
+    } else {
+      onScreen = true;
+    }
+    document.addEventListener('visibilitychange', update);
+    update();
   }
 
   function setStatus(demo, state, text) {
@@ -77,8 +104,8 @@
     el.textContent = text;
   }
 
-  // Status pill for a failed request: one wording for "server down" across
-  // every demo, and the caller's short label for input errors.
+  // Status for a failed request: one wording for "server down" across every
+  // demo, and the caller's short label for input errors.
   function failStatus(demo, error, label) {
     setStatus(demo, 'error', error && error.offline ? 'Server unreachable' : label);
   }
@@ -87,6 +114,11 @@
     if (value == null || !isFinite(value)) return '–';
     var d = digits != null ? digits : (value < 10 ? 1 : 0);
     return Number(value).toLocaleString('en-US', { maximumFractionDigits: d, minimumFractionDigits: d }) + ' ms';
+  }
+
+  function num(value, digits) {
+    if (value == null || !isFinite(value)) return '–';
+    return Number(value).toLocaleString('en-US', { maximumFractionDigits: digits || 0 });
   }
 
   function pct(value) { return Math.round(value * 100) + '%'; }
@@ -146,53 +178,133 @@
     });
   }
 
+  // The instrument palette, for code that draws on a canvas. The same values
+  // as the custom properties in styles.css.
+  var COLOR = {
+    night: '#0a0e24', well: '#060919',
+    trace: '#eef2ff',                    // the measured thing
+    ice: '#c7d3ff', dim: '#7a86b6',      // secondary lines and labels
+    rule: 'rgba(199, 211, 255, 0.14)',   // grid lines
+    amber: '#ffa53d',                    // an injected fault, a limit, a warning
+    red: '#ff4664',                      // something broke
+    green: '#4ee6a0',                    // something held
+  };
+
+  // A 2D canvas that stays sharp: its buffer is its CSS box times the pixel
+  // ratio, and it is redrawn when the box changes. draw(ctx, width, height)
+  // works in CSS pixels. Returns { redraw } to request a repaint.
+  function canvas2d(canvas, draw) {
+    var ctx = canvas.getContext('2d');
+    var pending = 0;
+    function paint() {
+      pending = 0;
+      var rect = canvas.getBoundingClientRect();
+      var dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+      var w = Math.max(1, Math.round(rect.width)), h = Math.max(1, Math.round(rect.height));
+      var bw = Math.round(w * dpr), bh = Math.round(h * dpr);
+      if (canvas.width !== bw || canvas.height !== bh) { canvas.width = bw; canvas.height = bh; }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+      draw(ctx, w, h);
+    }
+    function redraw() { if (!pending) pending = requestAnimationFrame(paint); }
+    if (window.ResizeObserver) new ResizeObserver(redraw).observe(canvas);
+    redraw();
+    return { redraw: redraw, ctx: ctx };
+  }
+
+  // Arrow keys move through a radio group and select as they go.
+  function radioKeys(group) {
+    group.addEventListener('keydown', function (e) {
+      if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+      var buttons = Array.prototype.slice.call(group.querySelectorAll('[role="radio"]:not([disabled])'));
+      var i = buttons.indexOf(document.activeElement);
+      if (i < 0) return;
+      e.preventDefault();
+      var next = buttons[(i + (e.key === 'ArrowRight' ? 1 : buttons.length - 1)) % buttons.length];
+      next.focus(); next.click();
+    });
+  }
+
   window.Portfolio = {
     reducedMotion: reducedMotion,
+    api: API,
+    wsUrl: wsUrl,
     get: function (path, options) { return request(path, options); },
     post: function (path, body, options) { return request(path, Object.assign({}, options, { body: body })); },
     shared: shared,
     esc: esc,
     onVisible: onVisible,
+    whileVisible: whileVisible,
     setStatus: setStatus,
     failStatus: failStatus,
     ms: ms,
+    num: num,
     pct: pct,
     ago: ago,
     svg: svg,
     download: download,
     tabs: tabs,
     pressed: pressed,
+    radioKeys: radioKeys,
+    color: COLOR,
+    canvas2d: canvas2d,
     board: function (key, html, state) {
       var el = document.querySelector('[data-board="' + key + '"]');
       if (!el) return;
-      el.className = 'board-value' + (state === 'error' ? ' is-error' : ' is-live');
+      el.className = 'index-value' + (state === 'error' ? ' is-error' : ' is-live');
       el.innerHTML = html;
     },
   };
 
-  /* ── Hero facts (cached summary) ─────────────────────────────────────── */
-  var facts = document.querySelector('[data-summary]');
-  request('/api/summary').then(function (d) {
-    if (!facts) return;
-    facts.innerHTML = '<strong>' + d.live_demos + ' live demos</strong>, ' +
-      '<strong>' + Number(d.test_functions).toLocaleString('en-US') + ' tests</strong> across the projects, ' +
-      'and CI on <strong>' + d.ci_workflows + ' repositories</strong>.';
-  }).catch(function () {
-    if (facts) facts.textContent = 'The demo server is unreachable right now; the projects below say so where it matters.';
-  });
+  if (motionQuery.addEventListener) {
+    motionQuery.addEventListener('change', function (e) { window.Portfolio.reducedMotion = e.matches; });
+  }
 
-  /* ── Board footer note: tick when every row has an answer ────────────── */
+  /* ── Index footnote: says so once every row has an answer ────────────── */
   var note = document.querySelector('[data-board-note]');
   var rows = document.querySelectorAll('[data-board]');
-  var watcher = new MutationObserver(function () {
-    var done = Array.prototype.every.call(rows, function (r) { return r.textContent.trim() !== '…'; });
-    if (done && note) {
-      var errors = document.querySelectorAll('.board-value.is-error').length;
-      note.textContent = errors === rows.length ? 'Server unreachable' : 'Measured just now';
+  if (note && rows.length) {
+    var watcher = new MutationObserver(function () {
+      var done = Array.prototype.every.call(rows, function (r) { return r.textContent.trim() !== '…'; });
+      if (!done) return;
+      var errors = document.querySelectorAll('.index-value.is-error').length;
+      note.textContent = errors === rows.length
+        ? 'The demo server is unreachable right now, so nothing is shown as a result.'
+        : 'Each figure was measured for this page view. Select a row to see how.';
       watcher.disconnect();
+    });
+    rows.forEach(function (r) { watcher.observe(r, { childList: true, subtree: true, characterData: true }); });
+  }
+
+  /* ── Header: light text over the hero, ink on paper after it ─────────── */
+  var header = document.querySelector('[data-header]');
+  var hero = document.querySelector('[data-hero]');
+  var contact = document.getElementById('contact');
+  if (header && hero && 'IntersectionObserver' in window) {
+    var overNight = { hero: true, contact: false };
+    var paint = function () { header.classList.toggle('is-solid', !overNight.hero && !overNight.contact); };
+    new IntersectionObserver(function (entries) {
+      overNight.hero = entries[entries.length - 1].isIntersecting;
+      paint();
+    }, { rootMargin: '-64px 0px 0px 0px' }).observe(hero);
+    if (contact) {
+      // The header sits at the top edge: it is over the contact band only
+      // when that band has reached the top of the viewport.
+      new IntersectionObserver(function (entries) {
+        overNight.contact = entries[entries.length - 1].isIntersecting;
+        paint();
+      }, { rootMargin: '0px 0px -100% 0px' }).observe(contact);
     }
-  });
-  rows.forEach(function (r) { watcher.observe(r, { childList: true, subtree: true, characterData: true }); });
+  } else if (header) {
+    header.classList.add('is-solid');
+  }
+  if (header) {
+    // At the very top the bar has no background at all: the hero runs to the edge.
+    var atTop = function () { header.classList.toggle('is-top', window.scrollY < 8); };
+    window.addEventListener('scroll', atTop, { passive: true });
+    atTop();
+  }
 
   /* ── Current section in the nav ──────────────────────────────────────── */
   var links = document.querySelectorAll('.nav a[href^="#"]');
@@ -205,7 +317,7 @@
         });
       });
     }, { rootMargin: '-45% 0px -50% 0px' });
-    document.querySelectorAll('main section[id]').forEach(function (s) { sectionObserver.observe(s); });
+    document.querySelectorAll('main section[id], footer[id]').forEach(function (s) { sectionObserver.observe(s); });
   }
 
   /* ── Copy email ──────────────────────────────────────────────────────── */

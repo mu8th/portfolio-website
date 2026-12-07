@@ -1,0 +1,65 @@
+/* WorldLine: pick a planted bug, hunt for the timeline in which it breaks the
+   cluster, and show that timeline cut down to what causes it.
+   Shared controls and tokens come from styles.css. */
+
+.wl-controls { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.75rem 1rem; }
+.wl-pick { display: flex; flex-direction: column; gap: 0.35rem; margin: 0; flex: 1 1 20rem; max-width: 32rem; }
+.wl-pick select { width: 100%; font-size: 0.95rem; font-weight: 600; }
+.wl-go { min-width: 9.5rem; }
+@media (max-width: 559px) { .wl-go { width: 100%; } }
+.wl-plain { margin: 0.7rem 0 1.25rem; color: var(--fg-2); font-size: 0.95rem; line-height: 1.5; max-width: 52rem; }
+
+/* The hunt: one row per timeline. */
+.wl-hunt-box, .wl-time-box {
+  border-radius: var(--r-control); background: var(--well);
+  box-shadow: inset 0 0 0 1px var(--rule);
+}
+.wl-hunt-box { padding: 12px; }
+.wl-hunt-canvas { display: block; width: 100%; height: 72px; transition: height 0.25s ease; }
+@media (prefers-reduced-motion: reduce) { .wl-hunt-canvas { transition: none; } }
+.wl-sum { margin-top: 0.7rem; color: var(--fg-2); font-size: 0.9rem; line-height: 1.5; min-height: 1.5em; }
+
+/* What broke, on the failing timeline. */
+.wl-result { margin-top: 1.6rem; padding-top: 1.5rem; border-top: 1px solid var(--rule); }
+.wl-verdict {
+  color: var(--fail); font-weight: 760; font-size: clamp(1.05rem, 1.5vw, 1.22rem); line-height: 1.35;
+  max-width: 52rem; margin-bottom: 0.9rem;
+}
+.wl-time-box { padding: 10px 14px 8px; }
+.wl-time-canvas { display: block; width: 100%; height: 150px; }
+
+.wl-legend { display: flex; flex-wrap: wrap; gap: 0.35rem 1.2rem; margin-top: 0.6rem; color: var(--fg-3); font-size: 0.8rem; }
+.wl-legend span { display: inline-flex; align-items: center; gap: 0.45rem; }
+.wl-legend span[hidden] { display: none; }
+.wl-legend span::before { content: ''; display: inline-block; width: 1.15rem; }
+.wl-legend .lg-leader::before { height: 6px; border-radius: 3px; background: var(--fg); box-shadow: 0 0 6px rgba(199, 211, 255, 0.7); }
+.wl-legend .lg-follower::before { height: 1px; background: rgba(199, 211, 255, 0.5); }
+.wl-legend .lg-down::before {
+  content: '\00d7'; width: auto; color: var(--warn); font-size: 1.05rem; font-weight: 800; line-height: 1;
+}
+.wl-legend .lg-net::before { height: 0.75rem; border-radius: 2px; background: rgba(255, 165, 61, 0.24); }
+
+.wl-moments { list-style: none; padding: 0; margin-top: 1.1rem; display: grid; gap: 0.55rem; max-width: 56rem; }
+.wl-moments li {
+  display: grid; grid-template-columns: 1.4rem 4.2rem minmax(0, 1fr); gap: 0.65rem; align-items: baseline;
+  color: var(--fg-2); font-size: 0.96rem; line-height: 1.45;
+}
+.wl-badge {
+  display: inline-grid; place-items: center; width: 1.35rem; height: 1.35rem; border-radius: 50%;
+  background: var(--fg); color: var(--night); font-size: 0.74rem; font-weight: 800; line-height: 1;
+  transform: translateY(0.2rem);
+}
+.wl-moments li.is-broke .wl-badge { background: var(--fail); color: #fff; }
+.wl-moments li.is-broke span:last-child { color: var(--fg); font-weight: 620; }
+.wl-when { color: var(--fg-3); font-variant-numeric: tabular-nums; }
+
+.wl-proof { margin-top: 1.1rem; color: var(--fg-3); font-size: 0.86rem; line-height: 1.55; max-width: 56rem; }
+.wl-hash { font-family: var(--mono); font-size: 0.82em; color: var(--fg-2); }
+
+.wl-why { margin-top: 0.9rem; }
+.wl-why summary { cursor: pointer; width: fit-content; color: var(--fg-2); font-size: 0.92rem; font-weight: 620; }
+.wl-why summary:hover { color: var(--fg); }
+.wl-why ol { margin: 0.5rem 0 0; padding-left: 1.2rem; display: grid; gap: 0.35rem; }
+.wl-why li, .wl-why p { color: var(--fg-2); font-size: 0.92rem; line-height: 1.55; max-width: 52rem; }
+.wl-why p { margin-top: 0.7rem; }
+.wl-why strong { color: var(--fg); font-weight: 680; }

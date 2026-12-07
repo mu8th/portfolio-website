@@ -4,8 +4,8 @@
 # Run as root (or with sudo). Idempotent: re-running it pulls the latest code,
 # refreshes dependencies and restarts the services.
 #
-# Prerequisite: all five repositories must be PUBLIC on GitHub before this
-# script runs (it clones them without authentication).
+# Prerequisite: all six project repositories must be PUBLIC on GitHub before
+# this script runs (it clones them without authentication).
 set -euo pipefail
 
 if [ "$(id -u)" != 0 ]; then
@@ -15,7 +15,7 @@ fi
 
 GH_USER="mu8th"
 BASE="/opt/portfolio"
-REPOS=(portfolio-website api-contract-tester performance-profiler vulnerability-scanner code-rag faultline)
+REPOS=(portfolio-website api-contract-tester performance-profiler vulnerability-scanner code-rag faultline worldline)
 
 echo "==> Installing system packages"
 export DEBIAN_FRONTEND=noninteractive
@@ -212,6 +212,12 @@ echo "==> Smoke test the contract, scanner and profiler demos"
 curl -fsS --max-time 30 http://127.0.0.1:8085/api/contract >/dev/null
 curl -fsS --max-time 30 http://127.0.0.1:8085/api/scan | grep -q '"recall"'
 curl -fsS --max-time 60 http://127.0.0.1:8085/api/profile | grep -q '"hot_path"'
+
+echo "==> Smoke test WorldLine (scenarios, and a few seeds of the Raft cluster)"
+curl -fsS --max-time 60 http://127.0.0.1:8085/api/worldline/scenarios | grep -q '"raft-vote-without-log-check"'
+curl -fsS --max-time 60 -H 'Content-Type: application/json' \
+  -d '{"scenario":"raft","seed_start":0,"count":3,"stop_after":null}' \
+  http://127.0.0.1:8085/api/worldline/explore | grep -q '"fingerprint"'
 
 echo ""
 echo "============================================================"

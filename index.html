@@ -4,17 +4,17 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Muath Alsawaier | Backend systems and developer tooling</title>
-<meta name="description" content="Muath Alsawaier builds backend systems and developer tooling. Eight projects, each with a live demo running on this page: chaos testing, API contracts, code search, security scanning, profiling and CNC geometry.">
-<meta name="theme-color" content="#0e1117">
+<meta name="description" content="Muath Alsawaier builds backend systems and developer tooling. Nine projects, each with a live demo running on this page: a deterministic simulator that hunts distributed-systems bugs, chaos testing, API contracts, code search, security scanning, profiling and CNC geometry.">
+<meta name="theme-color" content="#0a0e24">
 <link rel="canonical" href="https://muath.online/">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://muath.online/">
 <meta property="og:title" content="Muath Alsawaier | Backend systems and developer tooling">
-<meta property="og:description" content="Eight projects, each with a live demo: chaos experiments, API contract checks, code search with citations, a graded security scanner, a profiler and CNC toolpaths.">
+<meta property="og:description" content="Nine projects, each with a live demo: a simulator that finds the one timeline where a Raft cluster breaks, chaos experiments, API contract checks, code search with citations, a graded security scanner, a profiler and CNC toolpaths.">
 <meta property="og:image" content="https://muath.online/assets/og-image.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Muath Alsawaier: live results from eight backend and developer-tooling projects">
+<meta property="og:image:alt" content="Muath Alsawaier: backend systems and developer tooling, with nine live demos">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="assets/favicon.ico" sizes="any">
 <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32x32.png">
@@ -23,8 +23,15 @@
 <link rel="manifest" href="assets/site.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=20261019">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=Martian+Mono:wdth,wght@75..112.5,100..800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css?v=20261206">
+<link rel="stylesheet" href="assets/demo-worldline.css?v=20261206">
+<link rel="stylesheet" href="assets/demo-faultline.css?v=20261206">
+<link rel="stylesheet" href="assets/demo-contract.css?v=20261206">
+<link rel="stylesheet" href="assets/demo-rag.css?v=20261206">
+<link rel="stylesheet" href="assets/demo-scan.css?v=20261206">
+<link rel="stylesheet" href="assets/demo-profile.css?v=20261206">
+<link rel="stylesheet" href="assets/demo-cnc.css?v=20261206">
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"Person","name":"Muath Alsawaier","url":"https://muath.online/","jobTitle":"Software Engineering Intern","worksFor":{"@type":"Organization","name":"Schweitzer Engineering Laboratories"},"alumniOf":{"@type":"CollegeOrUniversity","name":"Washington State University"},"sameAs":["https://github.com/mu8th","https://www.linkedin.com/in/muath-alsawaier"]}
 </script>
@@ -33,29 +40,29 @@
 
 <a class="skip-link" href="#projects">Skip to projects</a>
 
-<header class="site-header">
+<header class="site-header" data-header>
   <a class="brand" href="#top">Muath Alsawaier</a>
   <nav class="nav" aria-label="Main">
     <a href="#projects">Projects</a>
     <a href="#experience">Experience</a>
     <a href="#skills">Skills</a>
     <a href="#contact">Contact</a>
-    <a class="nav-resume" href="assets/resume.pdf" target="_blank" rel="noopener">Resume</a>
+    <a class="nav-resume" href="assets/resume.pdf" target="_blank" rel="noopener"><span>Resume</span></a>
   </nav>
 </header>
 
 <main id="top">
 
-<!-- Hero: who, what, and the live results of every project -->
-<section class="hero" aria-labelledby="hero-title">
-  <div class="wrap hero-grid">
+<!-- Hero: the statement, over strands of light drawn from simulated runs -->
+<section class="hero" aria-labelledby="hero-title" data-hero>
+  <canvas class="hero-art" data-hero-art aria-hidden="true"></canvas>
+  <div class="wrap hero-inner">
     <div class="hero-copy">
-      <p class="hero-name">Muath Alsawaier</p>
-      <h1 id="hero-title">I build backend systems and developer tools, and prove they work.</h1>
+      <h1 id="hero-title"><span>I build backend systems</span> <span>and developer tools,</span> <span>and prove they work.</span></h1>
       <p class="hero-intro">
         Software engineering intern at Schweitzer Engineering Laboratories and Software
         Engineering student at Washington State University, graduating December 2026.
-        The personal projects below all run live on this page.
+        Every project on this page runs live, on its own code.
       </p>
       <div class="hero-actions">
         <a class="btn btn-primary" href="#projects">See the projects</a>
@@ -63,36 +70,21 @@
         <a class="btn" href="https://github.com/mu8th" target="_blank" rel="noopener">GitHub</a>
         <a class="btn" href="https://www.linkedin.com/in/muath-alsawaier" target="_blank" rel="noopener">LinkedIn</a>
       </div>
-      <p class="hero-facts" data-summary>Eight live demos, measured on this server.</p>
     </div>
-
-    <section class="board" aria-labelledby="board-title">
-      <div class="board-head">
-        <h2 id="board-title">Live results</h2>
-        <span class="board-note" data-board-note>Measuring on the server…</span>
-      </div>
-      <ol class="board-list">
-        <li><a href="#project-faultline"><span class="board-name">FaultLine</span><span class="board-value" data-board="faultline">…</span></a></li>
-        <li><a href="#project-contract"><span class="board-name">API Contract Tester</span><span class="board-value" data-board="contract">…</span></a></li>
-        <li><a href="#project-rag"><span class="board-name">CodeRAG</span><span class="board-value" data-board="rag">…</span></a></li>
-        <li><a href="#project-scan"><span class="board-name">Vulnerability Scanner</span><span class="board-value" data-board="scan">…</span></a></li>
-        <li><a href="#project-profile"><span class="board-name">Performance Profiler</span><span class="board-value" data-board="profile">…</span></a></li>
-        <li><a href="#project-gcode-visualizer"><span class="board-name">G-code Visualizer</span><span class="board-value" data-board="visualizer">…</span></a></li>
-        <li><a href="#project-dxf-converter"><span class="board-name">DXF to G-code</span><span class="board-value" data-board="converter">…</span></a></li>
-        <li><a href="#project-gcode-optimizer"><span class="board-name">G-code Optimizer</span><span class="board-value" data-board="optimizer">…</span></a></li>
-      </ol>
-    </section>
+    <p class="hero-note" data-hero-note></p>
   </div>
 </section>
 
 <!-- Experience right under the hero: the strongest hiring signal -->
-<section class="experience" id="experience" aria-labelledby="experience-title">
+<section class="section experience" id="experience" aria-labelledby="experience-title">
   <div class="wrap">
-    <h2 id="experience-title" class="section-title">Experience</h2>
+    <div class="section-head">
+      <h2 id="experience-title" class="section-title">Experience</h2>
+    </div>
     <div class="roles">
       <article class="role">
-        <p class="role-when">Mar 2026 – present</p>
-        <h3>Software Engineering Intern, Schweitzer Engineering Laboratories</h3>
+        <p class="role-when">Mar 2026 to present</p>
+        <h3>Software Engineering Intern <span>Schweitzer Engineering Laboratories</span></h3>
         <p>
           Python libraries and extensions for the RTAC automation platform that ship to SEL
           customers. Built a context manager that made library load and save up to 15× faster,
@@ -102,8 +94,8 @@
         </p>
       </article>
       <article class="role">
-        <p class="role-when">May – Dec 2025</p>
-        <h3>Software Validation Engineer Intern, Alturas Analytics</h3>
+        <p class="role-when">May to Dec 2025</p>
+        <h3>Software Validation Engineer Intern <span>Alturas Analytics</span></h3>
         <p>
           Took technical ownership of validating two regulated laboratory systems backed by SQL
           Server: T-SQL checks for data integrity and audit trails, and automated OQ/UAT suites
@@ -112,7 +104,7 @@
       </article>
       <article class="role">
         <p class="role-when">Expected Dec 2026</p>
-        <h3>B.S. Software Engineering, Washington State University</h3>
+        <h3>B.S. Software Engineering <span>Washington State University</span></h3>
         <p>Minor in Mathematics. Selected student representative for the ABET accreditation review.</p>
       </article>
     </div>
@@ -120,24 +112,96 @@
 </section>
 
 <!-- Projects -->
-<section class="projects" id="projects" aria-labelledby="projects-title">
+<section class="section projects" id="projects" aria-labelledby="projects-title">
   <div class="wrap">
-    <h2 id="projects-title" class="section-title">Projects</h2>
-    <p class="section-lead">
-      These are my personal projects, and the source for each is on my GitHub. Every demo
-      runs the project's own code on this server and loads its result when you scroll to
-      it. Change the inputs and run it again.
-    </p>
-    <nav class="project-index" aria-label="Jump to a project">
-      <a href="#project-faultline">FaultLine</a>
-      <a href="#project-contract">API Contract Tester</a>
-      <a href="#project-rag">CodeRAG</a>
-      <a href="#project-scan">Vulnerability Scanner</a>
-      <a href="#project-profile">Performance Profiler</a>
-      <a href="#project-gcode-visualizer">G-code Visualizer</a>
-      <a href="#project-dxf-converter">DXF to G-code</a>
-      <a href="#project-gcode-optimizer">G-code Optimizer</a>
-    </nav>
+    <div class="section-head">
+      <h2 id="projects-title" class="section-title">Projects</h2>
+      <p class="section-lead">
+        These are my personal projects, and the source for each is on my GitHub. Every demo
+        runs the project's own code and loads its result when you scroll to it. Change the
+        inputs and run it again.
+      </p>
+    </div>
+
+    <!-- The index doubles as a results board: each row fills in with what its demo measured. -->
+    <ol class="index-list" aria-label="Projects and their latest results">
+      <li><a href="#project-worldline"><span class="index-name">WorldLine</span><span class="index-claim">Finds the timeline in which a distributed system breaks</span><span class="index-value" data-board="worldline">…</span></a></li>
+      <li><a href="#project-faultline"><span class="index-name">FaultLine</span><span class="index-claim">Chaos experiments with a hypothesis and a verdict</span><span class="index-value" data-board="faultline">…</span></a></li>
+      <li><a href="#project-contract"><span class="index-name">API Contract Tester</span><span class="index-claim">Catches API changes that would break existing clients</span><span class="index-value" data-board="contract">…</span></a></li>
+      <li><a href="#project-rag"><span class="index-name">CodeRAG</span><span class="index-claim">Answers questions about a codebase and cites the code</span><span class="index-value" data-board="rag">…</span></a></li>
+      <li><a href="#project-scan"><span class="index-name">Vulnerability Scanner</span><span class="index-claim">A static security pass, graded on known answers</span><span class="index-value" data-board="scan">…</span></a></li>
+      <li><a href="#project-profile"><span class="index-name">Performance Profiler</span><span class="index-claim">Shows which function to fix first, and whether the fix worked</span><span class="index-value" data-board="profile">…</span></a></li>
+      <li><a href="#project-gcode-visualizer"><span class="index-name">G-code Visualizer</span><span class="index-claim">Turns a CNC program into a toolpath you can step through</span><span class="index-value" data-board="visualizer">…</span></a></li>
+      <li><a href="#project-dxf-converter"><span class="index-name">DXF to G-code</span><span class="index-claim">Turns a CAD drawing into the program that cuts it</span><span class="index-value" data-board="converter">…</span></a></li>
+      <li><a href="#project-gcode-optimizer"><span class="index-name">G-code Optimizer</span><span class="index-claim">Shortens the travel between cuts</span><span class="index-value" data-board="optimizer">…</span></a></li>
+    </ol>
+    <p class="index-note" data-board-note>Measuring…</p>
+
+    <!-- WorldLine -->
+    <article class="project" id="project-worldline" data-project="worldline">
+      <header class="project-head">
+        <div>
+          <h3>WorldLine</h3>
+          <p class="outcome">Runs an asyncio service through thousands of simulated timelines, with crashes and network partitions on a seeded schedule, then hands back the shortest replay of the one where it breaks.</p>
+        </div>
+        <div class="project-links">
+          <a href="https://github.com/mu8th/worldline" target="_blank" rel="noopener">Source on GitHub</a>
+          <a href="https://github.com/mu8th/worldline/blob/main/docs/DESIGN.md" target="_blank" rel="noopener">Design notes</a>
+        </div>
+      </header>
+      <div class="demo wl" data-demo="worldline">
+        <div class="demo-bar">
+          <p class="demo-question">One line of this Raft key-value store is wrong. Can WorldLine find a timeline in which it breaks?</p>
+          <span class="status" data-status role="status">Loading…</span>
+        </div>
+
+        <div class="wl-controls">
+          <label class="field-label wl-pick">Planted bug
+            <select data-wl-bug disabled><option>Loading…</option></select>
+          </label>
+          <button type="button" class="btn btn-primary wl-go" data-wl-go disabled>Find it</button>
+        </div>
+        <p class="wl-plain" data-wl-plain></p>
+
+        <div class="wl-hunt-box">
+          <canvas class="wl-hunt-canvas" data-wl-hunt-canvas role="img" aria-label="No timelines yet."></canvas>
+        </div>
+        <p class="wl-sum" data-wl-sum aria-live="polite">Each row will be one simulated timeline of the cluster, with its own crashes and network faults.</p>
+
+        <div class="wl-result" data-wl-result hidden>
+          <p class="wl-verdict" data-wl-verdict></p>
+          <div class="wl-time-box">
+            <canvas class="wl-time-canvas" data-wl-time-canvas role="img"></canvas>
+          </div>
+          <p class="wl-legend" aria-hidden="true">
+            <span class="lg-leader">Leader</span><span class="lg-follower">Follower</span><span class="lg-down">Crashed</span><span class="lg-net">Network fault</span>
+          </p>
+          <ol class="wl-moments" data-wl-moments></ol>
+          <p class="wl-proof" data-wl-proof></p>
+          <details class="wl-why" data-wl-why-box>
+            <summary>How this bug breaks Raft</summary>
+            <div data-wl-why></div>
+          </details>
+        </div>
+      </div>
+      <details class="about-demo">
+        <summary>About this demo</summary>
+        <p>
+          WorldLine replaces the asyncio event loop with one whose clock is a counter, and the
+          network and disks with simulated ones that fail on a schedule drawn from a seed. A run is
+          then a pure function of its seed: the same seed gives the same trace, down to its
+          SHA-256, on any machine. That is what makes a failure found on the thousandth try
+          replayable, and shrinkable by deleting faults and client requests until none can be
+          removed. Everything above runs the project's own code on this server: the hunt runs
+          seeds in order from 0 and stops at the first that breaks a check, and the shrinker
+          then reruns that seed with less and less until nothing more can go. The Raft store, its
+          six planted bugs, the safety checks from the Raft paper and the linearizability checker
+          that judges what clients were told are all part of the project. The strands at the top of
+          the page are 600 runs of the same cluster.
+        </p>
+      </details>
+      <ul class="tags"><li>Python</li><li>asyncio</li><li>Deterministic simulation</li><li>Raft</li><li>Linearizability</li><li>Fault injection</li></ul>
+    </article>
 
     <!-- FaultLine -->
     <article class="project" id="project-faultline" data-project="faultline">
@@ -151,52 +215,71 @@
           <a href="https://github.com/mu8th/portfolio-website/blob/main/backend/services/chaos.py" target="_blank" rel="noopener">Code behind this demo</a>
         </div>
       </header>
-      <div class="demo" data-demo="faultline">
+      <div class="demo fl" data-demo="faultline">
         <div class="demo-bar">
-          <p class="demo-question">Does the shop service keep orders under 60 ms when something breaks?</p>
-          <span class="status" data-status role="status">Loading saved run…</span>
+          <p class="demo-question">Does the shop service keep orders under <span data-fl-slo>60</span> ms when something breaks?</p>
+          <span class="status" data-status role="status">Loading the saved runs…</span>
         </div>
-        <div class="demo-controls">
-          <div class="segmented" role="radiogroup" aria-label="Fault to inject" data-fault-choice>
+        <div class="demo-controls fl-controls">
+          <div class="segmented fl-choice" role="radiogroup" aria-label="Fault to inject" data-fault-choice>
             <button type="button" role="radio" aria-checked="true" data-scenario="cpu">CPU pressure</button>
-            <button type="button" role="radio" aria-checked="false" data-scenario="latency">Network delay</button>
-            <button type="button" role="radio" aria-checked="false" data-scenario="kill">Process kill</button>
+            <button type="button" role="radio" aria-checked="false" tabindex="-1" data-scenario="latency">Network delay</button>
+            <button type="button" role="radio" aria-checked="false" tabindex="-1" data-scenario="kill">Process kill</button>
           </div>
-          <label class="switch">
+          <label class="switch fl-switch">
             <input type="checkbox" data-mitigation>
             <span class="switch-track" aria-hidden="true"></span>
-            <span data-mitigation-label>Apply mitigation: cache the inventory check</span>
+            <span data-mitigation-label>Apply the fix</span>
           </label>
-          <button type="button" class="btn btn-run" data-run>Run live (about 15 s)</button>
+          <button type="button" class="btn btn-run fl-run" data-run>Run live, about 15 s</button>
         </div>
-        <p class="demo-hint" data-fault-describe>Eight CPU-burning processes compete with the service for 6 s.</p>
-        <div class="chaos-verdict" data-verdict hidden></div>
-        <figure class="chart-figure">
-          <svg class="chart" data-chaos-chart role="img" aria-label="Request latency over the experiment"></svg>
-          <figcaption class="chart-legend">
-            <span class="key key-orders">POST /api/orders (graded)</span>
-            <span class="key key-health">GET /health</span>
-            <span class="key key-slo">60 ms SLO</span>
-            <span class="key key-error">Failed request</span>
+        <p class="demo-hint fl-hint" data-fault-describe></p>
+        <p class="error-box fl-notice" data-fl-notice role="alert" hidden></p>
+        <figure class="fl-figure">
+          <figcaption class="fl-legend" data-fl-legend>
+            <span class="fl-key fl-key-orders"><span>Orders <code>POST /api/orders</code></span></span>
+            <span class="fl-key fl-key-ghost" data-fl-ghost-key hidden><span data-fl-ghost-text></span></span>
+            <span class="fl-key fl-key-health"><span>Health check <code>GET /health</code></span></span>
+            <span class="fl-key fl-key-limit"><span><span data-fl-slo>60</span> ms p95 limit</span></span>
+            <span class="fl-key fl-key-fault"><span>Fault injected</span></span>
+            <span class="fl-key fl-key-failed"><span>Failed request</span></span>
+            <span class="fl-key fl-key-down" data-fl-down-key hidden><span>Process down</span></span>
           </figcaption>
+          <div class="fl-scope" data-fl-scope tabindex="0" role="group" aria-roledescription="chart" aria-label="Latency of every request in the run. Use the left and right arrow keys to read each order." aria-describedby="fl-readout">
+            <canvas class="fl-canvas" data-fl-canvas role="img" aria-label="Loading the saved run"></canvas>
+            <div class="fl-tip" data-fl-tip hidden></div>
+            <div class="fl-msg" data-fl-msg hidden></div>
+          </div>
+          <p class="sr-only" id="fl-readout" aria-live="polite" data-fl-readout></p>
+          <ol class="fl-windows" data-fl-windows aria-label="The three hypotheses, each graded on one window of the run"></ol>
         </figure>
-        <div class="chaos-results" data-chaos-results></div>
-        <details class="log">
-          <summary>Event log</summary>
-          <ol class="log-lines" data-log></ol>
+        <div class="fl-result">
+          <div class="fl-verdict" data-fl-verdict aria-live="polite"></div>
+          <div class="fl-fix" data-fl-fix></div>
+        </div>
+        <details class="fl-log">
+          <summary data-fl-log-summary>Event log</summary>
+          <ol class="fl-log-lines" data-fl-log></ol>
         </details>
       </div>
       <details class="about-demo">
         <summary>About this demo</summary>
         <p>
-          FaultLine spawns its bundled shop service, probes <code>POST /api/orders</code> and
-          <code>GET /health</code> every 0.4 s, injects the fault for 6 s, then grades three
-          hypotheses on the orders probe: steady state before the fault, behavior during it,
-          and recovery after. The last run of each choice is saved and shown on load; one
-          experiment runs at a time, so if someone else is running one you will watch theirs.
+          FaultLine spawns its bundled shop service and probes <code>POST /api/orders</code>
+          and then <code>GET /health</code> every 0.4 s, so a slow answer delays the next probe.
+          It injects the fault for 6 s, then grades three hypotheses on the orders probe, one
+          per window: steady state before the fault, behavior during it, and recovery after.
+          Each caps the share of failed requests, and all but the process kill's middle one
+          also cap p95 latency. The chart draws every request on a log scale, so a quick health
+          check and an order held up by the network delay are both readable; when the runs with
+          and without the fix both exist, the other one is drawn faintly behind. Point at the
+          chart, or focus it and use the arrow keys, to read each order. The last run of each
+          choice is saved and shown on load. Run live streams the experiment over a WebSocket
+          as it happens. One runs at a time, so if someone else is running one you watch
+          theirs, and the server stops any run that has not finished after 60 s.
         </p>
       </details>
-      <ul class="tags"><li>Python</li><li>asyncio</li><li>FastAPI</li><li>SLOs</li><li>Chaos engineering</li></ul>
+      <ul class="tags"><li>Python</li><li>asyncio</li><li>FastAPI</li><li>WebSocket</li><li>SLOs</li><li>Chaos engineering</li><li>Canvas</li></ul>
     </article>
 
     <!-- API Contract Tester -->
@@ -211,7 +294,7 @@
           <a href="https://github.com/mu8th/portfolio-website/blob/main/backend/services/contract_diff.py" target="_blank" rel="noopener">Code behind this demo</a>
         </div>
       </header>
-      <div class="demo" data-demo="contract">
+      <div class="demo ct" data-demo="contract">
         <div class="demo-bar">
           <p class="demo-question">Would releasing Orders API v1.3.0 break clients built for v1.2.0?</p>
           <span class="status" data-status role="status">Loading…</span>
@@ -220,60 +303,104 @@
           <button type="button" role="tab" id="contract-tab-diff" aria-controls="contract-panel-diff" aria-selected="true" data-tab="diff">Compare versions</button>
           <button type="button" role="tab" id="contract-tab-validate" aria-controls="contract-panel-validate" aria-selected="false" data-tab="validate" tabindex="-1">Validate a response</button>
         </div>
+        <p class="sr-only" aria-live="polite" data-ct-announce></p>
         <div class="tab-panel" id="contract-panel-diff" role="tabpanel" aria-labelledby="contract-tab-diff">
-          <div class="contract-verdict" data-contract-verdict></div>
-          <div class="contract-grid">
-            <div class="contract-changes">
-              <div class="filters" role="group" aria-label="Filter changes">
+          <div class="ct-verdict" data-ct-verdict>
+            <p class="ct-pending">Comparing the two versions on the server…</p>
+          </div>
+          <div class="ct-main" data-ct-main hidden>
+            <div class="ct-board" data-ct-board>
+              <div class="ct-head" aria-hidden="true">
+                <p class="ct-ver"><span class="ct-ver-name" data-ct-old-name>v1.2.0</span><span class="ct-ver-note">What clients were built for</span></p>
+                <p class="ct-release">Release</p>
+                <p class="ct-ver"><span class="ct-ver-name" data-ct-new-name>v1.3.0</span><span class="ct-ver-note" data-ct-new-note>About to ship</span></p>
+              </div>
+              <div class="ct-wiring">
+                <canvas class="ct-wires" data-ct-wires role="img" aria-label="Wiring from v1.2.0 to v1.3.0"></canvas>
+                <div class="ct-rows" data-ct-rows role="group" aria-label="Endpoints and fields of v1.2.0 beside v1.3.0. Arrow keys move between changes."></div>
+              </div>
+              <p class="ct-stale" data-ct-stale hidden></p>
+              <p class="ct-key-note">Each wire points the way its data travels: calls and request bodies go from clients to v1.3.0, response bodies come back to them. A pulse stops where its wire is cut.</p>
+            </div>
+            <div class="ct-inspect">
+              <div class="ct-detail" data-ct-detail aria-live="polite"></div>
+              <div class="ct-spec-bar">
+                <div class="segmented" role="radiogroup" aria-label="Spec shown" data-ct-spec-pick>
+                  <button type="button" role="radio" aria-checked="false" data-spec="old">v1.2.0</button>
+                  <button type="button" role="radio" aria-checked="true" data-spec="new">v1.3.0, editable</button>
+                </div>
+                <button type="button" class="link-btn" data-ct-reset hidden>Reset to v1.3.0</button>
+              </div>
+              <div class="ct-editor" data-ct-editor="old" hidden>
+                <div class="ct-gutter" aria-hidden="true"><div data-gutter></div></div>
+                <div class="ct-code">
+                  <div class="ct-layer" aria-hidden="true"><div data-layer></div></div>
+                  <textarea class="ct-input" id="contract-old" readonly spellcheck="false" wrap="off" aria-label="Orders API v1.2.0 spec, read only"></textarea>
+                </div>
+              </div>
+              <div class="ct-editor" data-ct-editor="new">
+                <div class="ct-gutter" aria-hidden="true"><div data-gutter></div></div>
+                <div class="ct-code">
+                  <div class="ct-layer" aria-hidden="true"><div data-layer></div></div>
+                  <textarea class="ct-input" id="contract-edit" spellcheck="false" wrap="off" autocomplete="off" autocapitalize="off" aria-label="Orders API v1.3.0 spec. Edit it and the comparison runs again." aria-describedby="contract-spec-note"></textarea>
+                </div>
+              </div>
+              <p class="field-note ct-note-line" id="contract-spec-note" data-ct-spec-note>Edit v1.3.0 here; the server compares every edit with v1.2.0.</p>
+            </div>
+          </div>
+          <div class="ct-changes" data-ct-changes hidden>
+            <div class="ct-changes-bar">
+              <h4 class="ct-changes-title">Every change, and what a v1.2.0 client would see</h4>
+              <div class="filters" role="group" aria-label="Filter changes" data-ct-filters>
                 <button type="button" class="chip-btn" aria-pressed="true" data-filter="all">All</button>
                 <button type="button" class="chip-btn" aria-pressed="false" data-filter="breaking">Breaking</button>
                 <button type="button" class="chip-btn" aria-pressed="false" data-filter="non-breaking">Safe</button>
               </div>
-              <ol class="change-list" data-changes></ol>
             </div>
-            <div class="spec-panel">
-              <div class="spec-tabs" role="group" aria-label="Spec shown">
-                <button type="button" class="chip-btn" aria-pressed="false" data-spec="old">v1.2.0</button>
-                <button type="button" class="chip-btn" aria-pressed="true" data-spec="new">v1.3.0</button>
-                <button type="button" class="chip-btn" aria-pressed="false" data-spec="edit">Edit v1.3.0</button>
-                <button type="button" class="link-btn" data-spec-reset hidden>Reset edits</button>
-              </div>
-              <div class="code-view" data-spec-view aria-label="OpenAPI spec"></div>
-              <label class="sr-only" for="contract-edit">Edit the v1.3.0 spec</label>
-              <textarea id="contract-edit" class="code-edit" spellcheck="false" data-spec-edit hidden></textarea>
-              <p class="field-note" data-spec-note>Select a change to see its line. Choose Edit v1.3.0 to change the spec; the diff updates as you type.</p>
-            </div>
+            <ol class="ct-list" data-ct-list></ol>
           </div>
         </div>
         <div class="tab-panel" id="contract-panel-validate" role="tabpanel" aria-labelledby="contract-tab-validate" hidden>
-          <p class="demo-hint">A v1.2.0 server still answers <code>GET /orders/{order_id}</code> like this. Does the response honor the v1.3.0 contract?</p>
-          <div class="validate-grid">
-            <div>
-              <label class="field-label" for="contract-body">Response body (JSON)</label>
-              <textarea id="contract-body" class="code-edit" rows="9" spellcheck="false" data-body></textarea>
-              <div class="row-actions">
-                <label class="field-label inline" for="contract-version">Contract
-                  <select id="contract-version" data-version>
-                    <option value="new">v1.3.0</option>
-                    <option value="old">v1.2.0</option>
-                    <option value="edited">Your edited v1.3.0</option>
-                  </select>
-                </label>
-                <button type="button" class="btn btn-run" data-validate>Validate</button>
+          <p class="demo-hint" data-ct-validate-hint hidden>A v1.2.0 server still answers <code>GET /orders/{order_id}</code> like this. Does the response honor the contract? Edit the body and it is checked again.</p>
+          <div class="ct-validate" data-ct-validate hidden>
+            <div class="ct-check">
+              <div class="ct-check-bar">
+                <span class="ct-bar-label" id="contract-against">Check against</span>
+                <div class="segmented" role="radiogroup" aria-labelledby="contract-against" data-ct-contract>
+                  <button type="button" role="radio" aria-checked="true" data-version="new">v1.3.0</button>
+                  <button type="button" role="radio" aria-checked="false" data-version="old">v1.2.0</button>
+                  <button type="button" role="radio" aria-checked="false" data-version="edited" disabled>Your edit</button>
+                </div>
+                <button type="button" class="link-btn" data-ct-body-reset hidden>Reset the body</button>
+              </div>
+              <div class="ct-editor ct-editor-body" data-ct-editor="body">
+                <div class="ct-gutter" aria-hidden="true"><div data-gutter></div></div>
+                <div class="ct-code">
+                  <div class="ct-layer" aria-hidden="true"><div data-layer></div></div>
+                  <textarea class="ct-input" id="contract-body" spellcheck="false" wrap="off" autocomplete="off" autocapitalize="off" aria-label="Response body, JSON. Edit it and it is checked again."></textarea>
+                </div>
               </div>
             </div>
-            <div class="violations" data-violations aria-live="polite"></div>
+            <div class="ct-result" data-ct-result></div>
           </div>
+          <div class="ct-result" data-ct-validate-wait><p class="ct-pending">Waiting for the comparison to load…</p></div>
         </div>
       </div>
       <details class="about-demo">
         <summary>About this demo</summary>
         <p>
-          The diff is direction-aware: a new required field breaks clients that send requests
-          but not clients that read responses, and a removed field is the reverse. Schemas used
-          both ways get the stricter verdict. Validation runs the project's own contract
-          enforcer, which converts the operation's response schema to JSON Schema and reports
-          field-level drift.
+          The board lines up every endpoint and schema field of v1.2.0 with the same one in
+          v1.3.0 and wires the two together across the release line. A change that would break
+          clients built for v1.2.0 cuts its wire there and says why; a safe change keeps it
+          whole and lit; something new is a stub on the new side. Whether a change breaks
+          depends on which way data crosses the wire. In a request body clients are the
+          writers, so a new required field or a narrower type breaks them; in a response body
+          they are the readers, so a removed field or a wider type breaks them instead. Schemas
+          used both ways, or by no endpoint, get the stricter verdict. When a comparison
+          arrives, a pulse runs along each wire the way its data travels and stops where the
+          wire is cut. Every edit to v1.3.0 is compared again on the server. Validation runs the
+          project's own contract enforcer, which converts the operation's response schema to
+          JSON Schema; each violation it reports is marked where it occurs in the body.
         </p>
       </details>
       <ul class="tags"><li>Python</li><li>OpenAPI</li><li>JSON Schema</li><li>FastAPI</li><li>SQLAlchemy</li></ul>
@@ -304,19 +431,47 @@
         </div>
         <form class="rag-form" data-rag-form>
           <label class="sr-only" for="rag-question">Question</label>
-          <input id="rag-question" type="text" maxlength="240" required data-rag-input value="How does retrieval rank passages?">
+          <input id="rag-question" type="text" maxlength="240" required autocomplete="off" data-rag-input value="How does retrieval rank passages?">
           <button type="submit" class="btn btn-run">Ask</button>
         </form>
-        <div class="rag-answer" data-rag-answer aria-live="polite"></div>
-        <ol class="rag-sources" data-rag-sources></ol>
+        <div class="error-box rag-error" data-rag-error hidden></div>
+        <div class="rag-board" data-rag-board hidden>
+          <div class="rag-terms">
+            <p class="rag-terms-head" id="rag-terms-head">What each word can add to a score</p>
+            <ul class="rag-term-list" data-rag-terms aria-labelledby="rag-terms-head"></ul>
+            <p class="field-note rag-terms-note" data-rag-terms-note>Rarer words weigh more. Select a word to see what it adds to each passage.</p>
+          </div>
+          <div class="rag-chart">
+            <canvas class="rag-sky" data-rag-sky role="img" tabindex="0" aria-label="Scores of every passage for the question"></canvas>
+            <p class="rag-caption" data-rag-caption></p>
+            <p class="rag-readout" data-rag-readout aria-live="polite"></p>
+          </div>
+        </div>
+        <div class="rag-result" data-rag-result hidden>
+          <div class="rag-reply">
+            <p class="rag-answer" data-rag-answer aria-live="polite"></p>
+            <p class="rag-meta" data-rag-meta></p>
+            <ol class="rag-sources" data-rag-sources aria-label="Cited passages"></ol>
+          </div>
+          <div class="rag-evidence" data-rag-evidence>
+            <p class="rag-code-head" data-rag-code-head></p>
+            <div class="code-view rag-code" data-rag-code tabindex="0" role="region" aria-label="Code of the selected passage"></div>
+          </div>
+          <svg class="rag-wire" data-rag-wire aria-hidden="true"></svg>
+        </div>
       </div>
       <details class="about-demo">
         <summary>About this demo</summary>
         <p>
           The demo server keeps no language model loaded, so it runs CodeRAG's offline mode:
           BM25 retrieval over each function's name, docstring and code, then an extractive
-          answer built only from sentences in the retrieved code. When the best passage scores
-          below 0.20 it refuses instead of citing weak matches. With a local model, the same
+          answer built only from sentences in the retrieved code. The chart draws every passage
+          in the index, scored for your question and ranked, and below it the same passages in
+          the order of the code. A score is the share of a perfect match: each word of the
+          question can add at most its weight, and rarer words weigh more. When the best passage
+          scores under 0.20, CodeRAG refuses instead of citing weak matches. The scores, the
+          weights, the words marked in the code and the sentences each citation points to all
+          come from the code-rag server for the question you asked. With a local model, the same
           pipeline embeds chunks with nomic-embed-text and writes the answer with an LLM.
         </p>
       </details>
@@ -345,17 +500,35 @@
           <button type="button" role="tab" id="scan-tab-snippet" aria-controls="scan-panel-snippet" aria-selected="false" data-tab="snippet" tabindex="-1">Scan your code</button>
         </div>
         <div class="tab-panel" id="scan-panel-sample" role="tabpanel" aria-labelledby="scan-tab-sample">
-          <div class="scan-scores" data-scan-scores></div>
-          <div class="filters" role="group" aria-label="Filter lines">
-            <button type="button" class="chip-btn" aria-pressed="true" data-filter="all">All lines</button>
-            <button type="button" class="chip-btn" aria-pressed="false" data-filter="true_positive">Caught</button>
-            <button type="button" class="chip-btn" aria-pressed="false" data-filter="correctly_ignored">Safe, not flagged</button>
-            <button type="button" class="chip-btn" aria-pressed="false" data-filter="missed">Missed</button>
+          <div class="scan-note is-loading" data-scan-note>Scanning the sample app on the server…</div>
+          <div class="scan-xray" data-scan-xray data-filter="all" hidden>
+            <section class="scan-score" aria-label="Score">
+              <div class="scan-rates" data-scan-rates>
+                <p class="scan-rate" data-rate="precision"><span class="scan-rate-name">Precision</span> <b class="scan-rate-value" data-precision>–</b> <span class="scan-rate-sum" data-precision-sum></span></p>
+                <p class="scan-rate" data-rate="recall"><span class="scan-rate-name">Recall</span> <b class="scan-rate-value" data-recall>–</b> <span class="scan-rate-sum" data-recall-sum></span></p>
+                <p class="scan-replay" data-scan-replay></p>
+              </div>
+              <div class="scan-matrix" role="group" aria-label="Graded lines by verdict. Select a count to show those lines." data-scan-matrix>
+                <button type="button" class="chip-btn scan-all" aria-pressed="true" data-filter="all">All <span data-count="all">–</span><span class="sr-only"> graded lines</span></button>
+                <span class="scan-head" aria-hidden="true">Flagged</span>
+                <span class="scan-head" aria-hidden="true">Not flagged</span>
+                <span class="scan-side" aria-hidden="true">Planted flaws</span>
+                <button type="button" class="scan-cell" aria-pressed="false" data-filter="true_positive" data-col="flagged" data-side="flaw"><b data-count="true_positive">–</b><span class="scan-units" aria-hidden="true" data-units="true_positive"></span><span class="scan-cell-name"><span class="scan-glyph" data-v="true_positive"></span>Caught<span class="sr-only">: planted flaws the scanner flagged</span></span></button>
+                <button type="button" class="scan-cell" aria-pressed="false" data-filter="missed" data-side="flaw"><b data-count="missed">–</b><span class="scan-units" aria-hidden="true" data-units="missed"></span><span class="scan-cell-name"><span class="scan-glyph" data-v="missed"></span>Missed<span class="sr-only">: planted flaws it did not flag</span></span></button>
+                <span class="scan-side" aria-hidden="true">Safe <span>look-alikes</span></span>
+                <button type="button" class="scan-cell" aria-pressed="false" data-filter="false_positive" data-col="flagged"><b data-count="false_positive">–</b><span class="scan-units" aria-hidden="true" data-units="false_positive"></span><span class="scan-cell-name"><span class="scan-glyph" data-v="false_positive"></span>False alarms<span class="sr-only">: safe look-alikes it flagged</span></span></button>
+                <button type="button" class="scan-cell" aria-pressed="false" data-filter="correctly_ignored"><b data-count="correctly_ignored">–</b><span class="scan-units" aria-hidden="true" data-units="correctly_ignored"></span><span class="scan-cell-name"><span class="scan-glyph" data-v="correctly_ignored"></span>Safe, not flagged<span class="sr-only">: safe look-alikes it left alone</span></span></button>
+              </div>
+            </section>
+            <div class="scan-map" data-scan-map>
+              <canvas class="scan-minimap" role="img" aria-label="Minimap of the sample app" data-scan-minimap></canvas>
+            </div>
+            <div class="scan-code" data-scan-code></div>
+            <section class="scan-inspect" aria-label="Selected line" aria-live="polite" data-scan-inspect></section>
           </div>
-          <div class="scan-files" data-scan-files></div>
         </div>
         <div class="tab-panel" id="scan-panel-snippet" role="tabpanel" aria-labelledby="scan-tab-snippet" hidden>
-          <div class="row-actions">
+          <div class="demo-controls scan-paste-controls">
             <label class="field-label inline" for="scan-language">Language
               <select id="scan-language" data-language>
                 <option value="python">Python</option>
@@ -363,10 +536,19 @@
                 <option value="config">Config / .env</option>
               </select>
             </label>
+            <button type="button" class="link-btn" data-scan-example hidden>Load the example</button>
+            <p class="field-note scan-paste-note">Scanned on the server as you type, with the same line rules.</p>
           </div>
-          <label class="sr-only" for="scan-code">Code to scan</label>
-          <textarea id="scan-code" class="code-edit" rows="8" spellcheck="false" data-snippet></textarea>
-          <div class="snippet-result" data-snippet-result aria-live="polite"></div>
+          <div class="scan-editor" data-scan-editor>
+            <div class="scan-gutter" aria-hidden="true"><div data-scan-gutter></div></div>
+            <div class="scan-edit">
+              <div class="scan-layer" aria-hidden="true" data-scan-layer></div>
+              <label class="sr-only" for="scan-code">Code to scan</label>
+              <textarea id="scan-code" spellcheck="false" wrap="off" autocomplete="off" autocapitalize="off" data-snippet></textarea>
+            </div>
+          </div>
+          <div class="scan-result-live" aria-live="polite" data-snippet-sum></div>
+          <div class="scan-result" data-snippet-result></div>
         </div>
       </div>
       <details class="about-demo">
@@ -375,12 +557,22 @@
           The rules are line-based regular expressions, each paired with a suppression for its
           most common safe look-alike (parameterized queries, escaped templates, environment
           lookups). Every line of the sample app that matters is labeled in
-          <code>expected.json</code>, so precision and recall are measured, not claimed. The one
-          miss is deliberate: SQL built across two lines needs taint analysis, which line rules
-          cannot do.
+          <code>expected.json</code>, so precision and recall are measured, not claimed: the
+          engine scans the app's four files on the server when this page loads, and the scan
+          line replays its verdicts in reading order, with precision and recall shown once the
+          last verdict has landed. The scan time shown is the fastest of five timed runs of the
+          engine's pass, because a single run shares the server with every other demo loading
+          on this page. The engine reports only what it flags, so to show why, the
+          server also runs the engine's own patterns and suppressions on each line, and keeps
+          that explanation only where it reproduces the engine's findings. The one miss is
+          deliberate: SQL built across two lines needs taint analysis, which line rules cannot
+          do. To show where its two halves are, the server finds the lines that assign the
+          names the missed line uses and runs the engine's two SQL patterns on them; that lookup
+          explains the miss and changes no verdict. Scan your code runs the same line rules (not
+          the dependency check) on what you paste, as you type.
         </p>
       </details>
-      <ul class="tags"><li>Python</li><li>Static analysis</li><li>Security</li><li>FastAPI</li></ul>
+      <ul class="tags"><li>Python</li><li>Static analysis</li><li>Security</li><li>Regular expressions</li><li>FastAPI</li></ul>
     </article>
 
     <!-- Performance Profiler -->
@@ -395,29 +587,74 @@
           <a href="https://github.com/mu8th/portfolio-website/blob/main/backend/services/profiling.py" target="_blank" rel="noopener">Code behind this demo</a>
         </div>
       </header>
-      <div class="demo" data-demo="profile">
+      <div class="demo prof" data-demo="profile">
         <div class="demo-bar">
           <p class="demo-question">An order report is slow. Which function should you fix first, and did the fix work?</p>
           <span class="status" data-status role="status">Loading…</span>
         </div>
-        <div class="profile-summary" data-profile-summary></div>
-        <div class="profile-bars" data-profile-bars role="group" aria-label="Wall time per function"></div>
-        <div class="profile-key">
-          <span class="key key-cpu">CPU time</span>
-          <span class="key key-wait">Waiting (I/O)</span>
+        <div class="prof-head" data-prof-head hidden>
+          <div class="prof-figures">
+            <p class="prof-figure"><span class="prof-figure-num" data-prof-total></span><span class="prof-figure-label" data-prof-total-label>per report</span></p>
+            <p class="prof-figure" data-prof-gain hidden><span class="prof-figure-num" data-prof-speedup></span><span class="prof-figure-label" data-prof-speedup-label>faster than run 1</span></p>
+          </div>
+          <div class="prof-scale">
+            <span class="prof-scale-label" id="prof-scale-label">Bar length</span>
+            <div class="segmented" role="radiogroup" aria-labelledby="prof-scale-label" aria-describedby="prof-axis-note" data-prof-scale>
+              <button type="button" role="radio" aria-checked="true" data-scale="time">Time</button>
+              <button type="button" role="radio" aria-checked="false" data-scale="share" tabindex="-1">Share of run</button>
+            </div>
+            <span class="prof-axis-note" id="prof-axis-note" data-prof-axis-note>One linear scale for all runs</span>
+          </div>
+          <p class="prof-check" data-prof-check></p>
         </div>
-        <div class="profile-next" data-profile-next></div>
-        <ol class="profile-history" data-profile-history></ol>
+        <figure class="prof-ladder" data-prof-ladder>
+          <canvas class="prof-canvas" data-prof-canvas role="img" aria-label="No runs measured yet."></canvas>
+          <div class="prof-axis" aria-hidden="true" data-prof-axis hidden>
+            <span class="prof-axis-head">Run</span>
+            <span class="prof-axis-track" data-prof-track></span>
+            <span class="prof-axis-total">Report</span>
+          </div>
+          <div class="prof-runs" role="radiogroup" aria-label="Runs of the report. Choose one to read its profile below the chart." data-prof-runs></div>
+          <div class="prof-empty" data-prof-empty><p>Profiling the report on the server…</p></div>
+        </figure>
+        <div class="prof-legend" data-prof-legend hidden>
+          <span class="prof-key prof-key-cpu">CPU time</span>
+          <span class="prof-key prof-key-wait">Waiting: wall minus CPU time</span>
+          <span class="prof-key prof-key-open" data-prof-key-open hidden>Too short to split on this server's CPU clock</span>
+          <span class="prof-key prof-key-link" data-prof-key-link hidden>Each function's end, joined run to run</span>
+          <span class="prof-key prof-key-wedge" data-prof-key-wedge hidden>The fixed function, before and after</span>
+        </div>
+        <div class="prof-lower">
+          <div class="prof-next" data-prof-next aria-live="polite"></div>
+          <section class="prof-readout" aria-labelledby="prof-readout-title" data-prof-readout hidden>
+            <h4 class="prof-readout-title" id="prof-readout-title" data-prof-readout-title>What @profile recorded</h4>
+            <div class="prof-table-wrap" tabindex="0" role="region" aria-labelledby="prof-readout-title">
+              <table class="prof-table" data-prof-table></table>
+            </div>
+            <p class="prof-note" data-prof-note></p>
+          </section>
+        </div>
       </div>
       <details class="about-demo">
         <summary>About this demo</summary>
         <p>
-          The report loads 1,000 orders, counts VIP customers and totals revenue for each day
-          of the year. Each step has a classic slowdown and its fix: N+1 queries versus one
-          JOIN, list versus set membership, and a scan per day versus one pass. SQLite runs in
-          the same process, so each query also sleeps 0.1 ms to model a database round trip;
-          that is why N+1 shows up as waiting, not CPU. Numbers are measured on this server
-          for each run.
+          The report loads 1,000 orders, counts VIP customers and totals each day's revenue.
+          Each of its three functions has a classic slowdown and a fix: N+1 queries against one
+          JOIN, a list against a set for membership tests, and a scan per day against one pass.
+          Every run wraps them in the project's <code>@profile</code> decorator and calls each
+          twice; a second pass with tracemalloc measures memory. SQLite runs in the same
+          process, so each query also asks for a 0.1 ms sleep to stand in for a database round
+          trip, which is why N+1 shows up as waiting rather than CPU; the page divides the
+          measured waiting by the queries to show what each one really cost. Each bar is one run, its
+          functions in the order they were called, and a new bar grows in the time the report
+          took on the server. On a wide screen, lines join where each function ends from one
+          run to the next, so the time a fix removed is the wedge between two bars; Share of
+          run scales every bar to its own length to show where a fast run's time goes. Every
+          run hashes all the report computed, so "same output" is checked rather than claimed.
+          The decorator reads the whole process's CPU clock, so the server also times each call
+          on its own thread and measures again when another request overlapped it. A fix set
+          measured in the last minute is reused, and the status says how old that measurement
+          is.
         </p>
       </details>
       <ul class="tags"><li>Python</li><li>Profiling</li><li>tracemalloc</li><li>SQLite</li><li>FastAPI</li></ul>
@@ -426,10 +663,10 @@
     <!-- CNC workflow: three projects in sequence -->
     <div class="suite-intro">
       <h3>CNC workflow</h3>
-      <p>Three Python projects that form one pipeline: inspect a program, turn a drawing into a program, then shorten the route between cuts.</p>
+      <p>Three Python projects that form one pipeline: inspect a program, turn a drawing into a program, then shorten the route between cuts. Each demo draws its result on the same machine table in 3D, with X and Y on the table and Z up, so plunges, retracts and travel at safe height are visible.</p>
     </div>
 
-    <article class="project" id="project-gcode-visualizer" data-project="visualizer">
+    <article class="project is-step" id="project-gcode-visualizer" data-project="visualizer">
       <header class="project-head">
         <div>
           <h3><span class="step-num">1</span>G-code Visualizer</h3>
@@ -453,28 +690,40 @@
               <option value="real">Real job (tool change, G28)</option>
             </select>
           </label>
-          <span class="cnc-legend"><span class="key key-cut">Cut</span><span class="key key-rapid">Rapid</span><span class="key key-drill">Hole</span></span>
+          <span class="cnc-legend"><span class="key cnc-key-cut">Cut</span><span class="key cnc-key-rapid">Rapid</span><span class="key cnc-key-hole">Drilled hole</span><span class="key cnc-key-tool">Tool</span></span>
         </div>
-        <div class="cnc-grid">
-          <div class="cnc-left">
-            <div class="stage"><svg viewBox="0 0 640 380" role="img" aria-label="XY toolpath" data-plot></svg></div>
+        <div class="cnc-bench">
+          <div class="cnc-main">
+            <div class="cnc-view" data-view>
+              <canvas class="cnc-canvas" tabindex="0" role="img" aria-label="Toolpath in 3D, loading" aria-describedby="cnc-v-turn" data-canvas></canvas>
+              <div class="cnc-labels" aria-hidden="true" data-labels></div>
+              <div class="cnc-hud" data-hud></div>
+              <p class="cnc-view-msg" aria-live="polite" data-view-msg></p>
+              <div class="cnc-view-foot">
+                <span class="cnc-turn" id="cnc-v-turn" data-turn>Drag or use the arrow keys to turn the view.</span>
+                <button type="button" class="cnc-view-btn" data-view-toggle>Top view</button>
+              </div>
+            </div>
             <div class="scrubber">
               <button type="button" class="icon-btn" data-play aria-label="Play the toolpath">Play</button>
               <label class="sr-only" for="cnc-v-move">Move</label>
-              <input id="cnc-v-move" type="range" min="0" max="0" value="0" data-move>
-              <output for="cnc-v-move" data-move-label>Move 0</output>
+              <input id="cnc-v-move" type="range" min="0" max="0" value="0" step="1" data-move>
+              <output for="cnc-v-move" aria-live="off" data-move-label></output>
             </div>
           </div>
-          <div class="cnc-right">
-            <label class="field-label" for="cnc-v-code">G-code (edit to redraw)</label>
-            <div class="editor">
+          <div class="cnc-side">
+            <label class="field-label" for="cnc-v-code">G-code (edit to redraw, select a line to go to it)</label>
+            <div class="editor cnc-editor">
               <div class="gutter" aria-hidden="true" data-gutter></div>
-              <textarea id="cnc-v-code" spellcheck="false" data-code></textarea>
+              <div class="cnc-code">
+                <div class="cnc-line-mark" aria-hidden="true" data-line-mark hidden></div>
+                <textarea id="cnc-v-code" spellcheck="false" data-code></textarea>
+              </div>
             </div>
           </div>
         </div>
         <dl class="stats" data-stats></dl>
-        <ul class="notes" data-notes></ul>
+        <ul class="cnc-notes" data-notes></ul>
         <div class="row-actions">
           <button type="button" class="link-btn" data-download="svg">Download Matplotlib plot</button>
           <button type="button" class="link-btn" data-download="gcode">Download G-code</button>
@@ -483,17 +732,23 @@
       <details class="about-demo">
         <summary>About this demo</summary>
         <p>
-          Supports G0/G1, XY arcs with I/J or R, G20/G21, G90/G91 and drilling cycles (G81–G89,
-          drawn as holes). Codes that do not change the XY path, such as tool changes and
-          spindle commands, are listed as notes; codes the preview cannot model, such as G28 and
-          cutter compensation, are listed as warnings. Distances include Z moves; the plot shows
-          XY. This previews geometry; it does not verify a program for a machine.
+          Supports G0/G1, XY arcs with I/J or R (helical when Z changes), G20/G21, G90/G91 and
+          drilling cycles G81–G89 with G98/G99: each hole is a rapid to the R plane, a feed to
+          depth and a rapid out. The parser returns every move with its X, Y and Z, so the view
+          shows plunges, retracts and travel at safe height, with Z drawn to the same scale as X
+          and Y; it assumes the tool starts at X0 Y0 Z0. Play keeps the parser's clock, feed
+          moves at their programmed F and rapids at 5,000 mm/min, the same model behind the
+          cycle time, sped up so the whole program takes 3 to 10 seconds; a program with no
+          feed rate plays at an even speed. Codes that cannot change the path, such as tool
+          changes and spindle commands, are listed as notes; codes the preview cannot model,
+          such as G28 and cutter compensation, are listed as warnings. This previews geometry;
+          it does not verify a program for a machine.
         </p>
       </details>
-      <ul class="tags"><li>Python</li><li>G-code parsing</li><li>Matplotlib</li></ul>
+      <ul class="tags"><li>Python</li><li>G-code parsing</li><li>Matplotlib</li><li>WebGL</li></ul>
     </article>
 
-    <article class="project" id="project-dxf-converter" data-project="converter">
+    <article class="project is-step" id="project-dxf-converter" data-project="converter">
       <header class="project-head">
         <div>
           <h3><span class="step-num">2</span>DXF to G-code</h3>
@@ -520,18 +775,32 @@
           <label class="field-label inline" for="cnc-d-depth">Depth (mm)<input id="cnc-d-depth" type="number" min="0.1" max="20" step="0.1" value="1" data-depth></label>
           <label class="field-label inline" for="cnc-d-safe">Safe Z (mm)<input id="cnc-d-safe" type="number" min="1" max="50" step="1" value="5" data-safe></label>
           <label class="field-label inline file" for="cnc-d-file">Your DXF<input id="cnc-d-file" type="file" accept=".dxf" data-file></label>
+          <span class="cnc-legend"><span class="key cnc-key-cut">Cut</span><span class="key cnc-key-rapid">Rapid</span></span>
         </div>
-        <div class="cnc-grid">
-          <div class="cnc-left">
-            <div class="stage"><svg viewBox="0 0 640 380" role="img" aria-label="Drawing contours and travel" data-plot></svg></div>
-            <p class="field-note">Hover or tap a contour to highlight its G-code.</p>
+        <div class="cnc-bench">
+          <div class="cnc-main">
+            <div class="cnc-view" data-view>
+              <canvas class="cnc-canvas" tabindex="0" role="img" aria-label="Drawing and toolpath in 3D, loading" aria-describedby="cnc-d-turn" data-canvas></canvas>
+              <div class="cnc-labels" aria-hidden="true" data-labels></div>
+              <div class="cnc-hud" data-hud></div>
+              <p class="cnc-view-msg" aria-live="polite" data-view-msg></p>
+              <div class="cnc-view-foot">
+                <span class="cnc-turn" id="cnc-d-turn" data-turn>Drag or use the arrow keys to turn the view. Point at a contour to find its G-code.</span>
+                <button type="button" class="cnc-view-btn" data-view-toggle>Top view</button>
+              </div>
+            </div>
+            <div class="cnc-contours" role="group" aria-labelledby="cnc-d-contours-label" data-contours-row hidden>
+              <span class="cnc-contours-label" id="cnc-d-contours-label">Contours</span>
+              <span class="cnc-contours-list" data-contours></span>
+            </div>
           </div>
-          <div class="cnc-right">
-            <p class="field-label">Generated G-code</p>
-            <div class="code-view tall" data-gcode tabindex="0" aria-label="Generated G-code"></div>
+          <div class="cnc-side">
+            <p class="field-label" id="cnc-d-code-label">Generated G-code</p>
+            <div class="code-view tall cnc-gcode" data-gcode tabindex="0" aria-labelledby="cnc-d-code-label"></div>
           </div>
         </div>
         <dl class="stats" data-stats></dl>
+        <p class="cnc-proof" data-proof></p>
         <div class="row-actions">
           <button type="button" class="link-btn" data-download="dxf">Download sample DXF</button>
           <button type="button" class="link-btn" data-download="gcode">Download G-code</button>
@@ -543,15 +812,18 @@
         <p>
           Accepts LINE, LWPOLYLINE (including bulges), ARC and CIRCLE on the XY plane in
           millimetre or unitless drawings, up to 100 entities and 500 KB. Curves are cut as
-          chords of at most 2°. Cycle time assumes the programmed feed and 5,000 mm/min
-          rapids. The program has no tool changes or cutter compensation; check tooling and
-          controller setup before machining.
+          chords of at most 2°. The view is not drawn from the DXF: the generated G-code is
+          parsed by the visualizer's parser, and that toolpath is checked against the drawing
+          vertex by vertex, so each contour sits at its real cutting depth and the rapids at
+          the real safe height. Cycle time assumes the programmed feed and 5,000 mm/min rapids.
+          The program has no tool changes or cutter compensation; check tooling and controller
+          setup before machining.
         </p>
       </details>
-      <ul class="tags"><li>Python</li><li>ezdxf</li><li>Geometry</li></ul>
+      <ul class="tags"><li>Python</li><li>ezdxf</li><li>Geometry</li><li>WebGL</li></ul>
     </article>
 
-    <article class="project" id="project-gcode-optimizer" data-project="optimizer">
+    <article class="project is-step" id="project-gcode-optimizer" data-project="optimizer">
       <header class="project-head">
         <div>
           <h3><span class="step-num">3</span>G-code Optimizer</h3>
@@ -577,13 +849,26 @@
           </label>
           <button type="button" class="btn" data-shuffle>New random layout</button>
           <div class="segmented" role="radiogroup" aria-label="Algorithm" data-algorithms></div>
+          <span class="cnc-legend"><span class="key cnc-key-travel">Rapid travel across the table</span><span class="key cnc-key-rapid">Retract to safe height</span><span class="key cnc-key-faint">Cut</span><span class="key cnc-key-tool">Tool</span></span>
         </div>
-        <div class="compare">
-          <figure><figcaption data-before-label>Original order</figcaption><div class="stage"><svg viewBox="0 0 640 380" role="img" aria-label="Original order of cuts" data-before></svg></div></figure>
-          <figure><figcaption data-after-label>Optimized order</figcaption><div class="stage"><svg viewBox="0 0 640 380" role="img" aria-label="Optimized order of cuts" data-after></svg></div></figure>
+        <div class="cnc-view cnc-view-wide" data-view>
+          <canvas class="cnc-canvas" tabindex="0" role="img" aria-label="Original and optimized routes in 3D, loading" aria-describedby="cnc-o-turn" data-canvas></canvas>
+          <div class="cnc-labels" aria-hidden="true" data-labels></div>
+          <p class="cnc-view-msg" aria-live="polite" data-view-msg></p>
+          <div class="cnc-view-foot">
+            <span class="cnc-turn" id="cnc-o-turn" data-turn>Drag or use the arrow keys to turn the view.</span>
+            <button type="button" class="cnc-view-btn" data-view-toggle>Top view</button>
+          </div>
+        </div>
+        <div class="cnc-race" data-race-row hidden>
+          <button type="button" class="icon-btn cnc-race-btn" data-race disabled>Run both routes</button>
+          <div class="cnc-lanes" aria-live="off">
+            <div class="cnc-lane"><span class="cnc-lane-name" data-lane-name="before">Original order</span><span class="cnc-lane-value" data-count="before"></span><span class="cnc-lane-note" data-lane-note="before"></span></div>
+            <div class="cnc-lane"><span class="cnc-lane-name" data-lane-name="after">Optimized order</span><span class="cnc-lane-value" data-count="after"></span><span class="cnc-lane-note" data-lane-note="after"></span></div>
+          </div>
         </div>
         <dl class="stats" data-stats></dl>
-        <p class="route" data-route></p>
+        <p class="cnc-route" data-route></p>
         <div class="row-actions">
           <button type="button" class="link-btn" data-download="gcode">Download optimized G-code</button>
           <button type="button" class="link-btn" data-send>Open in the visualizer</button>
@@ -597,66 +882,75 @@
           drops. Because a contour can end away from where it starts, each reversal is scored
           on the whole route with prefix sums, O(n²) per pass. Savings are XY rapid distance
           from the origin and exclude Z travel. The original order is kept if a heuristic would
-          make it worse.
+          make it worse. Both routes are written as G-code and parsed back, and the optimized
+          program's feed moves are compared with the original's to confirm that no cut changed.
+          In the race both tools move at the same speed along their whole path, so the gap at
+          the finish is the travel saved; the cycle times assume 600 mm/min cutting and
+          5,000 mm/min rapids.
         </p>
       </details>
-      <ul class="tags"><li>Python</li><li>Heuristics</li><li>2-opt</li><li>Geometry</li></ul>
+      <ul class="tags"><li>Python</li><li>Heuristics</li><li>2-opt</li><li>Geometry</li><li>WebGL</li></ul>
     </article>
   </div>
 </section>
 
 <!-- Skills, each tied to where it shows -->
-<section class="skills" id="skills" aria-labelledby="skills-title">
+<section class="section skills" id="skills" aria-labelledby="skills-title">
   <div class="wrap">
-    <h2 id="skills-title" class="section-title">Skills</h2>
+    <div class="section-head">
+      <h2 id="skills-title" class="section-title">Skills</h2>
+      <p class="section-lead">Each one is listed with where it was used, so it can be checked.</p>
+    </div>
     <dl class="skill-list">
-      <div><dt>Python, asyncio, FastAPI, Pydantic</dt><dd>Personal projects: every demo backend on this page and <a href="#project-faultline">FaultLine's</a> experiment runner.</dd></div>
+      <div><dt>Python, asyncio, FastAPI, Pydantic</dt><dd>Personal projects: every demo backend on this page, <a href="#project-faultline">FaultLine's</a> experiment runner and <a href="#project-worldline">WorldLine's</a> event loop.</dd></div>
+      <div><dt>Distributed systems: Raft, deterministic simulation, linearizability</dt><dd>Personal project: <a href="#project-worldline">WorldLine</a>.</dd></div>
       <div><dt>APIs and contracts: OpenAPI, JSON Schema, WebSocket</dt><dd>Personal project: <a href="#project-contract">API Contract Tester</a>. SEL internship: WebSocket routing and frame handling.</dd></div>
       <div><dt>Testing and quality: pytest, ruff, mypy, GitHub Actions</dt><dd>Personal projects: CI on every repository. Alturas internship: validation suites built to 21 CFR Part 11.</dd></div>
       <div><dt>Performance: profiling, caching, query design</dt><dd>Personal project: <a href="#project-profile">Performance Profiler</a>. SEL internship: 15× faster library load and save.</dd></div>
       <div><dt>Data: SQL, T-SQL, SQLite, PostgreSQL, SQLAlchemy, pandas</dt><dd>Personal project: the <a href="#project-profile">Performance Profiler's</a> N+1 query example. Alturas internship: T-SQL data-integrity checks.</dd></div>
       <div><dt>Retrieval and ML: RAG, BM25, embeddings, Ollama, PyTorch</dt><dd>Personal project: <a href="#project-rag">CodeRAG</a>.</dd></div>
       <div><dt>Security: static analysis, secret detection</dt><dd>Personal project: <a href="#project-scan">Vulnerability Scanner</a>.</dd></div>
-      <div><dt>Also: C#, C/C++, JavaScript, Docker, Modbus, IEC 61131-3 Structured Text</dt><dd>Personal projects: a Docker setup in each repository. SEL internship: RTAC automation work. Also coursework.</dd></div>
+      <div><dt>Also: C#, C/C++, JavaScript, WebGL, Docker, Modbus, IEC 61131-3 Structured Text</dt><dd>Personal projects: this site's visualizations and a Docker setup in each repository. SEL internship: RTAC automation work. Also coursework.</dd></div>
     </dl>
-  </div>
-</section>
-
-<!-- Contact -->
-<section class="contact" id="contact" aria-labelledby="contact-title">
-  <div class="wrap contact-grid">
-    <div>
-      <h2 id="contact-title" class="section-title">Contact</h2>
-      <p class="contact-lead">Open to backend and developer-tooling roles after I graduate in December 2026. Email is the fastest way to reach me.</p>
-      <div class="email-row">
-        <a class="email" href="mailto:muath.reed@gmail.com">muath.reed@gmail.com</a>
-        <button type="button" class="btn" data-copy-email>Copy email</button>
-        <span class="copy-status" data-copy-status role="status"></span>
-      </div>
-      <ul class="contact-links">
-        <li><a href="https://www.linkedin.com/in/muath-alsawaier" target="_blank" rel="noopener">LinkedIn</a></li>
-        <li><a href="https://github.com/mu8th" target="_blank" rel="noopener">GitHub</a></li>
-        <li><a href="assets/resume.pdf" target="_blank" rel="noopener">Resume (PDF)</a></li>
-      </ul>
-    </div>
   </div>
 </section>
 
 </main>
 
-<footer class="site-footer">
-  <div class="wrap footer-inner">
-    <span>© 2026 Muath Alsawaier. Built with HTML, CSS and vanilla JavaScript; demos run on FastAPI.</span>
-    <a href="https://github.com/mu8th/portfolio-website" target="_blank" rel="noopener">Site source</a>
+<!-- Contact -->
+<footer class="contact" id="contact" aria-labelledby="contact-title">
+  <div class="wrap">
+    <h2 id="contact-title" class="section-title">Contact</h2>
+    <p class="contact-lead">Open to backend and developer-tooling roles after I graduate in December 2026. Email is the fastest way to reach me.</p>
+    <div class="email-row">
+      <a class="email" href="mailto:muath.reed@gmail.com">muath.reed@gmail.com</a>
+      <button type="button" class="btn" data-copy-email>Copy email</button>
+      <span class="copy-status" data-copy-status role="status"></span>
+    </div>
+    <ul class="contact-links">
+      <li><a href="https://www.linkedin.com/in/muath-alsawaier" target="_blank" rel="noopener">LinkedIn</a></li>
+      <li><a href="https://github.com/mu8th" target="_blank" rel="noopener">GitHub</a></li>
+      <li><a href="assets/resume.pdf" target="_blank" rel="noopener">Resume (PDF)</a></li>
+    </ul>
+    <div class="site-footer">
+      <div class="footer-inner">
+        <span>© 2026 Muath Alsawaier. HTML, CSS and JavaScript with no framework or build step; demos run on FastAPI.</span>
+        <a href="https://github.com/mu8th/portfolio-website" target="_blank" rel="noopener">Site source</a>
+      </div>
+    </div>
   </div>
 </footer>
 
-<script src="script.js?v=20261018"></script>
-<script src="assets/demo-faultline.js?v=20261018"></script>
-<script src="assets/demo-contract.js?v=20261018"></script>
-<script src="assets/demo-rag.js?v=20261018"></script>
-<script src="assets/demo-scan.js?v=20261018"></script>
-<script src="assets/demo-profile.js?v=20261018"></script>
-<script src="assets/cnc-demos.js?v=20261018"></script>
+<script src="script.js?v=20261206"></script>
+<script src="assets/gl-stage.js?v=20261206"></script>
+<script src="assets/hero-art.js?v=20261206"></script>
+<script src="assets/hero.js?v=20261206"></script>
+<script src="assets/demo-worldline.js?v=20261206"></script>
+<script src="assets/demo-faultline.js?v=20261206"></script>
+<script src="assets/demo-contract.js?v=20261206"></script>
+<script src="assets/demo-rag.js?v=20261206"></script>
+<script src="assets/demo-scan.js?v=20261206"></script>
+<script src="assets/demo-profile.js?v=20261206"></script>
+<script src="assets/cnc-demos.js?v=20261206"></script>
 </body>
 </html>

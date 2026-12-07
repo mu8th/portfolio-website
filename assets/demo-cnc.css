@@ -1,0 +1,156 @@
+/* CNC demos: G-code visualizer, DXF converter and route optimizer.
+   Shared controls and tokens come from styles.css. */
+
+/* ── Layout ───────────────────────────────────────────────────────────── */
+
+.cnc-legend { display: flex; flex-wrap: wrap; gap: 0.4rem 1.1rem; padding-bottom: 0.55rem; }
+.cnc-key-cut::before, .cnc-key-travel::before { border-color: #eef2ff; border-top-width: 2.5px; }
+.cnc-key-rapid::before { border-top-style: dashed; border-color: var(--fg-2); }
+.cnc-key-faint::before { border-color: rgba(199, 211, 255, 0.42); }
+.cnc-key-hole::before { width: 0.62rem; height: 0.62rem; border: 1.5px solid #eef2ff; border-radius: 50%; }
+.cnc-key-tool::before { width: 0.5rem; height: 0.5rem; border: 0; border-radius: 50%; background: #eef2ff; }
+
+.cnc-bench { display: grid; gap: 1.1rem 1.5rem; }
+@media (min-width: 960px) { .cnc-bench { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); } }
+.cnc-main, .cnc-side { min-width: 0; }
+.cnc-side { display: flex; flex-direction: column; }
+
+/* ── The machine view: a 3D table, its rulers and a readout ─────────── */
+
+.cnc-view {
+  position: relative; aspect-ratio: 16 / 10; min-height: 15rem; overflow: hidden;
+  border-radius: var(--r-control); background: var(--well);
+}
+.cnc-view::after {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  box-shadow: inset 0 0 0 1px var(--rule);
+}
+.cnc-view-wide { aspect-ratio: 12 / 5; }
+@media (max-width: 639px) {
+  .cnc-view { aspect-ratio: 10 / 9; }
+  .cnc-view-wide { aspect-ratio: 1 / 1.3; }
+}
+.cnc-canvas {
+  position: absolute; inset: 0; display: block; width: 100%; height: 100%;
+  touch-action: pan-y; cursor: grab;
+}
+.cnc-canvas.is-dragging { cursor: grabbing; }
+.cnc-canvas.is-flat { cursor: default; touch-action: auto; }
+.cnc-canvas:focus-visible { outline-offset: -3px; border-radius: var(--r-control); }
+
+.cnc-labels { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.cnc-label {
+  position: absolute; left: 0; top: 0; white-space: nowrap;
+  color: var(--fg-3); font-size: 0.7rem; line-height: 1; font-variant-numeric: tabular-nums;
+}
+.cnc-label.is-axis { color: var(--fg-2); font-weight: 650; }
+.cnc-label.is-num { color: var(--fg); font-size: 0.76rem; font-weight: 700; }
+.cnc-labels.has-on .cnc-label.is-num { color: var(--fg-3); }
+.cnc-labels.has-on .cnc-label.is-num.is-on { color: var(--fg); font-size: 0.84rem; }
+.cnc-label.is-name { color: var(--fg); font-size: 0.86rem; font-weight: 650; }
+
+.cnc-hud {
+  position: absolute; top: 0.8rem; left: 0.95rem; right: 0.95rem; pointer-events: none;
+  display: grid; gap: 0.15rem; color: var(--fg-2); font-size: 0.84rem; line-height: 1.35;
+}
+.cnc-hud:empty { display: none; }
+.cnc-hud p { overflow-wrap: anywhere; }
+.cnc-hud-title { color: var(--fg); font-weight: 650; }
+.cnc-dro { display: flex; flex-wrap: wrap; gap: 0.1rem 1.15rem; font-variant-numeric: tabular-nums; }
+.cnc-dro span { color: var(--fg-3); }
+.cnc-dro b { display: inline-block; min-width: 4.3rem; margin-left: 0.4rem; color: var(--fg); font-size: 1.02rem; font-weight: 650; text-align: right; }
+
+.cnc-view-msg {
+  position: absolute; inset: 0; display: grid; place-items: center; padding: 1.5rem 2rem;
+  color: var(--fg-2); font-size: 0.95rem; text-align: center; pointer-events: none; text-wrap: balance;
+}
+.cnc-view-msg.is-error { color: var(--fail); }
+/* With nothing drawn there is nothing to turn: the hint and the button go. */
+.cnc-view.is-empty .cnc-view-foot { display: none; }
+
+.cnc-view-foot {
+  position: absolute; left: 0.95rem; right: 0.7rem; bottom: 0.7rem; pointer-events: none;
+  display: flex; align-items: flex-end; justify-content: space-between; gap: 0.5rem 1rem;
+}
+.cnc-turn { color: var(--fg-3); font-size: 0.78rem; line-height: 1.3; }
+.cnc-view-btn {
+  flex: none; pointer-events: auto; margin-left: auto; min-height: 2.1rem; padding: 0.25rem 0.75rem;
+  border: 1.5px solid var(--rule-2); border-radius: var(--r-control); background: var(--well);
+  color: var(--fg); font-size: 0.84rem; font-weight: 620;
+}
+.cnc-view-btn:hover { border-color: var(--fg); }
+@media (max-width: 639px) {
+  .cnc-hud { font-size: 0.78rem; top: 0.6rem; left: 0.7rem; }
+  .cnc-dro b { min-width: 3.6rem; font-size: 0.92rem; }
+  /* The move readout wraps here; two lines are kept for it so the view
+     does not refit, and the picture jump, as the moves change during Play. */
+  [data-demo="visualizer"] .cnc-hud-title { min-height: 2.7em; }
+  .cnc-turn { display: none; }
+}
+
+/* ── Visualizer ───────────────────────────────────────────────────────── */
+
+.cnc .scrubber output { min-width: 14rem; }
+.cnc .editor { height: auto; min-height: 15rem; flex: 1 1 0; }
+@media (min-width: 960px) { .cnc .editor { min-height: 20rem; } }
+.cnc-code { position: relative; min-width: 0; height: 100%; }
+.cnc-code textarea { position: relative; z-index: 1; display: block; }
+.cnc-line-mark {
+  position: absolute; left: 0; right: 0; top: 0; z-index: 0; pointer-events: none;
+  background: var(--tint); box-shadow: inset 2px 0 0 var(--fg);
+}
+.cnc-line-mark.is-error { background: var(--tint-fail); box-shadow: inset 2px 0 0 var(--fail); }
+.cnc .icon-btn[disabled] { opacity: 0.45; cursor: not-allowed; }
+
+.cnc-notes { list-style: none; padding: 0; margin-top: 0.9rem; display: grid; gap: 0.3rem; font-size: 0.88rem; }
+.cnc-notes li { color: var(--fg-2); }
+.cnc-level { display: inline-block; min-width: 4.3rem; font-weight: 650; }
+.cnc-notes .warning .cnc-level { color: var(--warn); }
+.cnc-notes .info .cnc-level { color: var(--fg-3); }
+.cnc-notes .error .cnc-level { color: var(--fail); }
+.cnc-notes code { margin-right: 0.45rem; color: var(--fg); font-size: 0.8rem; }
+.cnc-notes .lines { color: var(--fg-3); }
+
+.cnc .stats { grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); }
+.cnc .stats:empty { display: none; }
+.cnc .stats dd small {
+  display: block; margin-top: 0.15rem; color: var(--fg-3); font-size: 0.8rem; font-weight: 450;
+  font-stretch: 100%; letter-spacing: 0;
+}
+.cnc .stats dd.bad { color: var(--fail); }
+
+/* ── Converter ────────────────────────────────────────────────────────── */
+
+.cnc-contours { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.4rem 0.8rem; margin-top: 0.8rem; }
+.cnc-contours-label { color: var(--fg-2); font-size: 0.84rem; }
+.cnc-contours-list { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.cnc .segmented:empty { display: none; }
+.cnc .code-view .empty { padding: 0.35rem 0.9rem; font: 420 0.9rem/1.5 var(--font); font-stretch: 100%; }
+.cnc .field-label input[aria-invalid="true"] { border-color: var(--fail); }
+.cnc-chip { min-height: 2rem; padding: 0.2rem 0.7rem; font-variant-numeric: tabular-nums; }
+.cnc-chip.is-on { color: var(--bg); background: var(--fg); border-color: var(--fg); }
+.cnc .cnc-gcode { flex: 1 1 0; min-height: 16rem; max-height: none; }
+/* While a contour is picked, the other lines step back, as the other contours do in the view. */
+.cnc-gcode.has-hl .code-line:not(.is-hl) .tx { color: var(--fg-3); }
+@media (max-width: 959px) { .cnc .cnc-gcode { flex: none; height: 17rem; } }
+.cnc-proof { margin-top: 0.9rem; color: var(--fg-2); font-size: 0.9rem; max-width: 62rem; }
+.cnc-proof:empty { display: none; }
+.cnc-proof b { color: var(--pass); font-weight: 680; }
+.cnc-proof b.bad { color: var(--fail); }
+
+/* ── Optimizer ────────────────────────────────────────────────────────── */
+
+.cnc-race { display: grid; gap: 0.8rem 1.5rem; align-items: center; margin-top: 0.9rem; }
+@media (min-width: 720px) { .cnc-race { grid-template-columns: auto minmax(0, 1fr); } }
+.cnc-race-btn { min-width: 9.5rem; }
+.cnc-race-btn[disabled] { opacity: 0.45; cursor: not-allowed; }
+.cnc-lanes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem 1.5rem; }
+.cnc-lane { display: grid; gap: 0.15rem; min-width: 0; }
+.cnc-lane-name { color: var(--fg-2); font-size: 0.86rem; }
+.cnc-lane-value {
+  font-stretch: 125%; font-weight: 800; font-size: clamp(1.45rem, 2.6vw, 2.05rem); line-height: 1.05;
+  min-height: 1.05em; letter-spacing: -0.02em; font-variant-numeric: tabular-nums;
+}
+.cnc-lane-note { color: var(--fg-3); font-size: 0.8rem; min-height: 1.1em; }
+.cnc-route { margin-top: 0.8rem; color: var(--fg-2); font-size: 0.88rem; line-height: 1.6; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.cnc-route:empty { display: none; }
