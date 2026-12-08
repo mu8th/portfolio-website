@@ -402,10 +402,20 @@ def test_usable_contracts_have_no_problem() -> None:
 
 
 def test_bodies_that_cannot_be_read_say_why() -> None:
-    with pytest.raises(ValueError, match=r"line 1, column 9\): Expecting property name"):
+    # The reason is the json module's own. Python 3.13 reworded it and now
+    # points at the stray comma itself instead of the brace after it.
+    with pytest.raises(ValueError, match=r"Body is not valid JSON \(line 1, column [89]\): "
+                                         r"(Expecting property name|Illegal trailing comma)"):
         contract_validate.validate('{"a": 1,}')
-    with pytest.raises(ValueError, match="nests too deeply"):
-        contract_validate.validate("[" * 5000 + "]" * 5000)
+    # Thousands of levels of nesting. Python 3.12 gives up on such a body, and
+    # the answer says so. Python 3.14, which the server runs, reads it like any
+    # other, and then it is simply not the object the contract asks for.
+    try:
+        result = contract_validate.validate("[" * 5000 + "]" * 5000)
+    except ValueError as exc:
+        assert "nests too deeply" in str(exc)
+    else:
+        assert result["status"] == "FAIL" and result["breaking"] == 1
 
 
 # ── Through the API ───────────────────────────────────────────────────────
