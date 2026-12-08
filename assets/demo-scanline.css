@@ -1,0 +1,129 @@
+/* ScanLine demo: an editor beside the picture its program draws, then the
+   measurement, then the compiler's own output. Colors follow the page's rule:
+   light for what is normal, green for what held, red for what did not. */
+
+.sl-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1.25rem; margin-bottom: 1rem; }
+.sl-about { color: var(--fg-2); font-size: 0.93rem; max-width: 40rem; }
+
+/* ── Editor and picture ─────────────────────────────────────────────── */
+
+.sl-bench { display: grid; gap: 1rem; }
+@media (min-width: 1000px) {
+  /* The editor is as tall as the picture and its controls beside it. */
+  .sl-bench { grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.18fr); align-items: stretch; }
+}
+
+.sl-editor {
+  position: relative; height: 21rem; min-height: 0;
+  border-radius: var(--r-control); background: var(--well);
+  box-shadow: inset 0 0 0 1px var(--rule); overflow: hidden;
+  font: 400 0.78rem/1.62 var(--mono); font-stretch: 85%;
+}
+@media (min-width: 1000px) { .sl-editor { height: auto; min-height: 24rem; } }
+.sl-editor:focus-within { box-shadow: inset 0 0 0 1.5px var(--rule-2); }
+.sl-editor.has-error { box-shadow: inset 0 0 0 1.5px var(--fail); }
+/* Both layers are placed inside the editor, so its height never depends on
+   how long the program is. */
+.sl-gutter {
+  position: absolute; inset: 0 auto 0 0; width: 2.9rem; overflow: hidden;
+  padding: 0.8rem 0; color: var(--fg-3); text-align: right; user-select: none;
+}
+.sl-gutter div { padding-right: 0.7rem; opacity: 0.7; }
+.sl-text { position: absolute; inset: 0 0 0 2.9rem; min-width: 0; }
+.sl-paint, .sl-code {
+  position: absolute; inset: 0; margin: 0; padding: 0.8rem 0.9rem 0.8rem 0.2rem; border: 0;
+  font: inherit; font-stretch: inherit; line-height: inherit; letter-spacing: 0;
+  white-space: pre; overflow: auto; tab-size: 4;
+}
+.sl-paint { pointer-events: none; color: var(--fg); overflow: hidden; }
+.sl-code { resize: none; background: transparent; color: transparent; caret-color: var(--fg); outline: none; }
+.sl-code::selection { background: rgba(125, 151, 255, 0.35); }
+.sl-c { color: var(--fg-3); }
+.sl-k { color: var(--ice); font-weight: 600; }
+.sl-t { color: #9fb2ff; }
+.sl-n { color: #b9f0d6; }
+.sl-f { color: #ffffff; }
+.sl-bad { text-decoration: underline wavy var(--fail); text-decoration-skip-ink: none; text-underline-offset: 0.25em; }
+
+.sl-view { display: grid; gap: 0.7rem; min-width: 0; }
+.sl-stage {
+  position: relative; border-radius: var(--r-control); background: #000; overflow: hidden;
+  aspect-ratio: 16 / 9; box-shadow: 0 0 0 1px var(--rule);
+}
+.sl-canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+.sl-canvas:active { cursor: grabbing; }
+.sl-canvas:focus-visible { outline-offset: -3px; }
+.sl-under { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; }
+.sl-hud { color: var(--fg-2); font-size: 0.86rem; min-height: 1.4em; }
+.sl-actions { display: flex; gap: 0.5rem; }
+.sl-actions [aria-pressed="true"] { background: var(--fg); border-color: var(--fg); color: var(--bg); }
+
+.sl-params { display: grid; grid-template-columns: repeat(auto-fill, minmax(13.5rem, 1fr)); gap: 0.55rem 1.4rem; }
+.sl-param { display: grid; grid-template-columns: 5.6rem minmax(0, 1fr) 3rem; align-items: center; gap: 0.6rem;
+  color: var(--fg-2); font-size: 0.84rem; }
+.sl-param span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sl-param input[type="range"] { width: 100%; min-width: 0; accent-color: #eef2ff; }
+.sl-param input[type="color"] { width: 2.4rem; height: 1.5rem; padding: 0; border: 1px solid var(--rule-2); border-radius: 3px; background: none; }
+.sl-param input[type="checkbox"] { width: 1.05rem; height: 1.05rem; accent-color: #eef2ff; justify-self: start; }
+.sl-param output { color: var(--fg); text-align: right; font-variant-numeric: tabular-nums; }
+
+.sl-error {
+  margin-top: 0.8rem; padding: 0.7rem 0.9rem; border-left: 3px solid var(--fail); border-radius: 2px;
+  background: var(--tint-fail); font-size: 0.93rem;
+}
+.sl-error span { color: var(--fg-2); }
+.sl-hint { max-width: 60rem; }
+
+/* ── The four builds ────────────────────────────────────────────────── */
+
+.sl-measure, .sl-inside { margin-top: 1.6rem; padding-top: 1.3rem; border-top: 1px solid var(--rule); }
+.sl-measure-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem 1.5rem; }
+.sl-measure h4, .sl-inside h4 { font-size: 1.08rem; font-weight: 700; letter-spacing: -0.006em; }
+.sl-ladder { list-style: none; padding: 0; margin-top: 1rem; display: grid; gap: 0.55rem; }
+.sl-ladder li {
+  display: grid; align-items: center; gap: 0.25rem 1rem;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "name ms" "bar bar" "x same";
+}
+@media (min-width: 820px) {
+  .sl-ladder li { grid-template-columns: 15rem minmax(0, 1fr) 5.5rem 7.2rem 6.4rem; grid-template-areas: "name bar ms x same"; }
+}
+.sl-rung-name { grid-area: name; font-size: 0.95rem; }
+.sl-rung-name small { display: block; color: var(--fg-3); font-size: 0.82rem; }
+.sl-rung-bar { grid-area: bar; height: 0.95rem; border-radius: 2px; background: var(--tint); overflow: hidden; }
+.sl-rung-bar i { display: block; height: 100%; width: 0; background: #eef2ff; border-radius: 2px; transition: width 0.45s cubic-bezier(0.2, 0.7, 0.2, 1); }
+.sl-ladder li.is-running .sl-rung-bar { background-image: linear-gradient(90deg, transparent, rgba(199, 211, 255, 0.22), transparent); background-size: 40% 100%; background-repeat: no-repeat; animation: sl-sweep 1.1s linear infinite; }
+@keyframes sl-sweep { from { background-position: -40% 0; } to { background-position: 140% 0; } }
+.sl-rung-ms { grid-area: ms; text-align: right; font-weight: 680; }
+.sl-rung-x { grid-area: x; color: var(--fg-2); font-size: 0.9rem; }
+.sl-rung-same { grid-area: same; font-size: 0.86rem; font-weight: 600; text-align: right; }
+.sl-rung-same.is-same { color: var(--pass); }
+.sl-rung-same.is-different { color: var(--fail); }
+.sl-verdict { margin-top: 0.9rem; max-width: 62rem; color: var(--fg-2); min-height: 1.5em; }
+.sl-verdict.is-pass { color: var(--fg); }
+.sl-verdict.is-fail { color: var(--fail); }
+@media (prefers-reduced-motion: reduce) {
+  .sl-rung-bar i { transition: none; }
+  .sl-ladder li.is-running .sl-rung-bar { animation: none; }
+}
+
+/* ── Inside the compiler ────────────────────────────────────────────── */
+
+.sl-switches { display: flex; flex-wrap: wrap; gap: 0.6rem 1.5rem; margin: 0.9rem 0 1.1rem; }
+.sl-switch { font-size: 0.9rem; }
+.sl-stages { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 0.3rem 0.4rem; color: var(--fg-2); font-size: 0.9rem; }
+.sl-stages li { white-space: nowrap; }
+.sl-stages li + li::before { content: '→'; margin: 0 0.5rem 0 0.15rem; color: var(--fg-3); }
+.sl-stages b { color: var(--fg); font-weight: 680; }
+.sl-passes { margin-top: 0.9rem; overflow-x: auto; }
+.sl-passes table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.sl-passes th, .sl-passes td { padding: 0.42rem 1rem 0.42rem 0; text-align: left; border-bottom: 1px solid var(--rule); white-space: nowrap; }
+.sl-passes thead th { color: var(--fg-3); font-weight: 520; font-size: 0.82rem; }
+.sl-passes tbody th { font-weight: 620; }
+.sl-passes td:nth-child(3) { width: 45%; min-width: 9rem; }
+.sl-passes td:last-child { text-align: right; padding-right: 0; color: var(--fg-2); }
+.sl-bar { position: relative; display: block; height: 0.6rem; }
+.sl-bar i { position: absolute; left: 0; top: 0; height: 0.24rem; background: var(--fg-3); border-radius: 1px; }
+.sl-bar i + i { top: 0.36rem; background: #eef2ff; }
+.sl-bar i.is-more { background: var(--ice); }
+.sl-listing { white-space: pre; padding: 0.7rem 0.9rem; margin-top: 0.6rem; tab-size: 2; }

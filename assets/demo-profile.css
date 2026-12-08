@@ -13,7 +13,7 @@
 }
 .prof-figures { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.9rem 3rem; padding-top: 1.55rem; }
 .prof-figure-num {
-  display: block; font-stretch: 125%; font-weight: 800; letter-spacing: -0.025em; line-height: 0.95;
+  display: block; font-stretch: 118%; font-weight: var(--w-display); letter-spacing: -0.025em; line-height: 0.95;
   font-size: clamp(2.1rem, 4.4vw, 3.2rem); font-variant-numeric: tabular-nums; white-space: nowrap;
 }
 .prof-figure-label { display: block; margin-top: 0.45rem; color: var(--fg-2); font-size: 0.9rem; }

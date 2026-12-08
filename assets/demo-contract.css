@@ -14,7 +14,7 @@
   min-height: 2.6rem; margin-bottom: 1.9rem;
 }
 .ct-word {
-  font-stretch: 125%; font-weight: 800; letter-spacing: -0.022em; line-height: 1;
+  font-stretch: 118%; font-weight: var(--w-display); letter-spacing: -0.022em; line-height: 1;
   font-size: clamp(1.55rem, 2.75vw, 2.3rem);
 }
 .ct-word.is-fail { color: var(--fail); }
@@ -27,7 +27,7 @@
 .ct-figures { display: flex; flex-wrap: wrap; gap: 0.8rem 2.25rem; }
 .ct-figure { display: grid; grid-template-columns: auto minmax(0, 12.5rem); align-items: center; gap: 0 0.7rem; }
 .ct-figure b {
-  font-stretch: 125%; font-weight: 800; font-size: clamp(1.7rem, 2.9vw, 2.4rem); line-height: 1;
+  font-stretch: 118%; font-weight: var(--w-display); font-size: clamp(1.7rem, 2.9vw, 2.4rem); line-height: 1;
   letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--fg);
 }
 .ct-figure.is-fail b { color: var(--fail); }
@@ -54,7 +54,7 @@
 .ct-ver { display: grid; align-content: start; gap: 0.12rem; padding: 0 0.5rem; }
 .ct-head .ct-ver:last-child { padding-left: 1rem; }
 .ct-ver-name {
-  font-stretch: 125%; font-weight: 800; font-size: clamp(1.2rem, 1.8vw, 1.5rem);
+  font-stretch: 118%; font-weight: var(--w-readout); font-size: clamp(1.2rem, 1.8vw, 1.5rem);
   letter-spacing: -0.015em; line-height: 1.05; font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
@@ -171,7 +171,7 @@ button.ct-row:hover { background: rgba(199, 211, 255, 0.04); }
 }
 .ct-detail-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.25rem 1rem; }
 .ct-detail-target { font-size: 0.84rem; color: var(--fg); overflow-wrap: anywhere; }
-.ct-detail-verdict { font-stretch: 125%; font-weight: 800; font-size: 1.2rem; letter-spacing: -0.012em; line-height: 1.1; }
+.ct-detail-verdict { font-stretch: 118%; font-weight: var(--w-readout); font-size: 1.2rem; letter-spacing: -0.012em; line-height: 1.1; }
 .ct-detail-verdict.is-fail { color: var(--fail); }
 .ct-detail-verdict.is-pass { color: var(--pass); }
 .ct-detail-what { margin-top: 0.5rem; color: var(--fg-2); font-size: 0.92rem; }

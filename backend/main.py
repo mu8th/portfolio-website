@@ -23,6 +23,10 @@ Endpoints
 * ``GET  /api/worldline/scenarios`` -- WorldLine's scenarios and planted bugs.
 * ``POST /api/worldline/explore`` -- run a range of seeds of a scenario (the bug hunt).
 * ``POST /api/worldline/shrink``  -- shrink a failing seed to its smallest schedule.
+* ``GET  /api/scanline/gallery``  -- ScanLine's bundled programs and compiler switches.
+* ``GET  /api/scanline/built/{program}`` -- one bundled program, compiled (the hero's).
+* ``POST /api/scanline/compile``  -- compile a visitor's program to WebAssembly.
+* ``POST /api/scanline/check``    -- the reference interpreter's bytes for a few pixels.
 * ``/api/cnc/*``                  -- the three CNC demos (see ``cnc_api``).
 
 Every data endpoint degrades gracefully: if an engine or repo is missing it
@@ -38,7 +42,7 @@ import threading
 import time
 from typing import Any
 
-from fastapi import Depends, FastAPI, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi import Depends, FastAPI, HTTPException, Response, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import PlainTextResponse
 from fastapi.staticfiles import StaticFiles
@@ -54,6 +58,7 @@ from .services import (
     profiling,
     rag,
     repo_stats,
+    scanline,
     vuln_scan,
     worldline,
 )
@@ -87,6 +92,7 @@ def health() -> dict:
             "code_rag": _code_rag_up(),
             "faultline": (config.FAULTLINE_PKG / "__init__.py").exists(),
             "worldline": worldline.available(),
+            "scanline": scanline.available(),
         },
     }
 
@@ -139,7 +145,7 @@ def summary() -> dict:
                  "ci_workflows": 0}
         value = {
             "status": "operational",
-            "live_demos": 9,
+            "live_demos": 10,
             "projects_shipped": int(s.get("projects_shipped", 0) or 0),
             "python_lines": int(s.get("python_lines", 0) or 0),
             "test_functions": int(s.get("test_functions", 0) or 0),
@@ -352,6 +358,49 @@ async def worldline_explore(body: dict | None = None) -> dict:
 async def worldline_shrink(body: dict | None = None) -> dict:
     """Shrink a failing seed to the smallest schedule that still fails the same way."""
     return await _worldline("shrink", body)
+
+
+# ── ScanLine ──────────────────────────────────────────────────────────────
+
+
+async def _scanline(command: str, body: dict | None) -> dict:
+    try:
+        return await scanline.call(command, body or {})
+    except scanline.ScanLineError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        logger.warning("scanline %s failed: %s", command, exc)
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+@app.get("/api/scanline/gallery")
+async def scanline_gallery() -> dict:
+    """ScanLine's bundled programs, and the compiler's switches with a note on each."""
+    return await _scanline("gallery", {})
+
+
+@app.get("/api/scanline/built/{program}")
+async def scanline_built(program: str, response: Response, simd: bool = True) -> dict:
+    """One bundled program, compiled and ready to draw.
+
+    The hero asks for this on every page view, so it is the one ScanLine answer
+    browsers may keep: it changes only when the site is deployed.
+    """
+    answer = await _scanline("built", {"program": program, "simd": simd})
+    response.headers["Cache-Control"] = "public, max-age=600"
+    return answer
+
+
+@app.post("/api/scanline/compile", dependencies=[Depends(limit("sl-compile", 120, 60))])
+async def scanline_compile(body: dict | None = None) -> dict:
+    """Compile a program. One that does not compile is a 200 with ``ok: false``."""
+    return await _scanline("compile", body)
+
+
+@app.post("/api/scanline/check", dependencies=[Depends(limit("sl-check", 40, 60))])
+async def scanline_check(body: dict | None = None) -> dict:
+    """What the reference interpreter draws at a handful of pixels of a frame."""
+    return await _scanline("check", body)
 
 
 class _PublicStaticFiles(StaticFiles):

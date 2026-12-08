@@ -4,17 +4,17 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Muath Alsawaier | Backend systems and developer tooling</title>
-<meta name="description" content="Muath Alsawaier builds backend systems and developer tooling. Nine projects, each with a live demo running on this page: a deterministic simulator that hunts distributed-systems bugs, chaos testing, API contracts, code search, security scanning, profiling and CNC geometry.">
-<meta name="theme-color" content="#0a0e24">
+<meta name="description" content="Muath Alsawaier builds backend systems and developer tooling. Ten projects, each with a live demo running on this page: a compiler that draws the page's own hero in your browser, a deterministic simulator that hunts distributed-systems bugs, chaos testing, API contracts, code search, security scanning, profiling and CNC geometry.">
+<meta name="theme-color" content="#10152f">
 <link rel="canonical" href="https://muath.online/">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://muath.online/">
 <meta property="og:title" content="Muath Alsawaier | Backend systems and developer tooling">
-<meta property="og:description" content="Nine projects, each with a live demo: a simulator that finds the one timeline where a Raft cluster breaks, chaos experiments, API contract checks, code search with citations, a graded security scanner, a profiler and CNC toolpaths.">
+<meta property="og:description" content="Ten projects, each with a live demo: a shading-language compiler that emits WebAssembly SIMD, a simulator that finds the one timeline where a Raft cluster breaks, chaos experiments, API contract checks, code search with citations, a graded security scanner, a profiler and CNC toolpaths.">
 <meta property="og:image" content="https://muath.online/assets/og-image.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Muath Alsawaier: backend systems and developer tooling, with nine live demos">
+<meta property="og:image:alt" content="Muath Alsawaier: backend systems and developer tooling, with ten live demos">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="assets/favicon.ico" sizes="any">
 <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32x32.png">
@@ -24,14 +24,15 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=Martian+Mono:wdth,wght@75..112.5,100..800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=20261206">
-<link rel="stylesheet" href="assets/demo-worldline.css?v=20261206">
-<link rel="stylesheet" href="assets/demo-faultline.css?v=20261206">
-<link rel="stylesheet" href="assets/demo-contract.css?v=20261206">
-<link rel="stylesheet" href="assets/demo-rag.css?v=20261206">
-<link rel="stylesheet" href="assets/demo-scan.css?v=20261206">
-<link rel="stylesheet" href="assets/demo-profile.css?v=20261206">
-<link rel="stylesheet" href="assets/demo-cnc.css?v=20261206">
+<link rel="stylesheet" href="styles.css?v=20261207">
+<link rel="stylesheet" href="assets/demo-scanline.css?v=20261207">
+<link rel="stylesheet" href="assets/demo-worldline.css?v=20261207">
+<link rel="stylesheet" href="assets/demo-faultline.css?v=20261207">
+<link rel="stylesheet" href="assets/demo-contract.css?v=20261207">
+<link rel="stylesheet" href="assets/demo-rag.css?v=20261207">
+<link rel="stylesheet" href="assets/demo-scan.css?v=20261207">
+<link rel="stylesheet" href="assets/demo-profile.css?v=20261207">
+<link rel="stylesheet" href="assets/demo-cnc.css?v=20261207">
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"Person","name":"Muath Alsawaier","url":"https://muath.online/","jobTitle":"Software Engineering Intern","worksFor":{"@type":"Organization","name":"Schweitzer Engineering Laboratories"},"alumniOf":{"@type":"CollegeOrUniversity","name":"Washington State University"},"sameAs":["https://github.com/mu8th","https://www.linkedin.com/in/muath-alsawaier"]}
 </script>
@@ -53,9 +54,12 @@
 
 <main id="top">
 
-<!-- Hero: the statement, over strands of light drawn from simulated runs -->
+<!-- Hero: the statement, over a sky that a ScanLine program draws in the visitor's browser -->
 <section class="hero" aria-labelledby="hero-title" data-hero>
-  <canvas class="hero-art" data-hero-art aria-hidden="true"></canvas>
+  <div class="hero-sky" data-hero-sky data-still="assets/hero-still.jpg" aria-hidden="true">
+    <canvas class="hero-canvas" data-hero-canvas></canvas>
+    <div class="hero-beam" data-hero-beam></div>
+  </div>
   <div class="wrap hero-inner">
     <div class="hero-copy">
       <h1 id="hero-title"><span>I build backend systems</span> <span>and developer tools,</span> <span>and prove they work.</span></h1>
@@ -71,7 +75,7 @@
         <a class="btn" href="https://www.linkedin.com/in/muath-alsawaier" target="_blank" rel="noopener">LinkedIn</a>
       </div>
     </div>
-    <p class="hero-note" data-hero-note></p>
+    <p class="hero-note" data-hero-note>A black hole, drawn by a program compiled with ScanLine, the shading-language compiler I wrote. <a href="#project-scanline">See the program</a></p>
   </div>
 </section>
 
@@ -125,6 +129,7 @@
 
     <!-- The index doubles as a results board: each row fills in with what its demo measured. -->
     <ol class="index-list" aria-label="Projects and their latest results">
+      <li><a href="#project-scanline"><span class="index-name">ScanLine</span><span class="index-claim">A compiler that draws four pixels with every instruction</span><span class="index-value" data-board="scanline">…</span></a></li>
       <li><a href="#project-worldline"><span class="index-name">WorldLine</span><span class="index-claim">Finds the timeline in which a distributed system breaks</span><span class="index-value" data-board="worldline">…</span></a></li>
       <li><a href="#project-faultline"><span class="index-name">FaultLine</span><span class="index-claim">Chaos experiments with a hypothesis and a verdict</span><span class="index-value" data-board="faultline">…</span></a></li>
       <li><a href="#project-contract"><span class="index-name">API Contract Tester</span><span class="index-claim">Catches API changes that would break existing clients</span><span class="index-value" data-board="contract">…</span></a></li>
@@ -136,6 +141,108 @@
       <li><a href="#project-gcode-optimizer"><span class="index-name">G-code Optimizer</span><span class="index-claim">Shortens the travel between cuts</span><span class="index-value" data-board="optimizer">…</span></a></li>
     </ol>
     <p class="index-note" data-board-note>Measuring…</p>
+
+    <!-- ScanLine -->
+    <article class="project" id="project-scanline" data-project="scanline">
+      <header class="project-head">
+        <div>
+          <h3>ScanLine</h3>
+          <p class="outcome">A shading language and the optimizing compiler I wrote for it. It turns a program that colors one pixel into WebAssembly that colors four at a time, and every build is held, bit for bit, to a reference interpreter.</p>
+        </div>
+        <div class="project-links">
+          <a href="https://github.com/mu8th/scanline" target="_blank" rel="noopener">Source on GitHub</a>
+          <a href="https://github.com/mu8th/scanline/blob/main/docs/DESIGN.md" target="_blank" rel="noopener">Design notes</a>
+        </div>
+      </header>
+      <div class="demo sl" data-demo="scanline">
+        <div class="demo-bar">
+          <p class="demo-question">This picture is a program. Your browser is running it right now, compiled a moment ago. How fast can your processor draw it, and is the fast build still exact?</p>
+          <span class="status" data-status role="status">Loading…</span>
+        </div>
+
+        <div class="sl-pick">
+          <div class="segmented sl-programs" role="radiogroup" aria-label="Program" data-sl-programs></div>
+          <p class="sl-about" data-sl-about></p>
+        </div>
+
+        <div class="sl-bench">
+          <div class="sl-editor" data-sl-editor>
+            <div class="sl-gutter" data-sl-gutter aria-hidden="true"></div>
+            <div class="sl-text">
+              <pre class="sl-paint" data-sl-paint aria-hidden="true"></pre>
+              <textarea class="sl-code" data-sl-code spellcheck="false" autocomplete="off" autocapitalize="off"
+                aria-label="The program, in the ScanLine language. Edit it and the picture is recompiled."></textarea>
+            </div>
+          </div>
+          <div class="sl-view">
+            <div class="sl-stage" data-sl-stage>
+              <canvas class="sl-canvas" data-sl-canvas tabindex="0" role="img"
+                aria-label="The picture the program draws. Drag, or use the arrow keys, to move its pointer input."></canvas>
+            </div>
+            <div class="sl-under">
+              <p class="sl-hud num" data-sl-hud aria-live="off">Waiting for the compiler…</p>
+              <div class="sl-actions">
+                <button type="button" class="btn btn-small" data-sl-play aria-pressed="false">Play</button>
+                <button type="button" class="btn btn-small" data-sl-reset>Reset the program</button>
+              </div>
+            </div>
+            <div class="sl-params" data-sl-params hidden></div>
+          </div>
+        </div>
+        <p class="sl-error" data-sl-error role="alert" hidden></p>
+        <p class="field-note sl-hint">Edit the program and it is recompiled as you type. Drag on the picture to move the program's <code>mouse</code>. Each control under it is a <code>param</code> the program declares.</p>
+
+        <section class="sl-measure" aria-labelledby="sl-measure-title">
+          <div class="sl-measure-head">
+            <h4 id="sl-measure-title">The same program, built four ways</h4>
+            <button type="button" class="btn btn-run" data-sl-measure>Measure on this machine</button>
+          </div>
+          <ol class="sl-ladder" data-sl-ladder aria-label="Time per frame for each build"></ol>
+          <p class="sl-verdict" data-sl-verdict aria-live="polite"></p>
+        </section>
+
+        <section class="sl-inside" aria-labelledby="sl-inside-title">
+          <h4 id="sl-inside-title">Inside the compiler</h4>
+          <div class="sl-switches" data-sl-switches role="group" aria-label="Compiler passes"></div>
+          <div class="tabs" role="tablist" aria-label="Compiler output" data-sl-tabs>
+            <button type="button" role="tab" id="sl-tab-passes" aria-selected="true" aria-controls="sl-panel-passes" data-tab="passes">What each pass did</button>
+            <button type="button" role="tab" id="sl-tab-ir" aria-selected="false" aria-controls="sl-panel-ir" data-tab="ir" tabindex="-1">Optimized IR</button>
+            <button type="button" role="tab" id="sl-tab-wat" aria-selected="false" aria-controls="sl-panel-wat" data-tab="wat" tabindex="-1">WebAssembly</button>
+          </div>
+          <div role="tabpanel" id="sl-panel-passes" aria-labelledby="sl-tab-passes">
+            <ol class="sl-stages" data-sl-stages aria-label="The program at each stage"></ol>
+            <div class="sl-passes" data-sl-passes></div>
+          </div>
+          <div role="tabpanel" id="sl-panel-ir" aria-labelledby="sl-tab-ir" hidden>
+            <p class="field-note" data-sl-ir-note></p>
+            <pre class="code-view tall sl-listing" data-sl-ir tabindex="0"></pre>
+          </div>
+          <div role="tabpanel" id="sl-panel-wat" aria-labelledby="sl-tab-wat" hidden>
+            <p class="field-note" data-sl-wat-note></p>
+            <pre class="code-view tall sl-listing" data-sl-wat tabindex="0"></pre>
+          </div>
+        </section>
+      </div>
+      <details class="about-demo">
+        <summary>About this demo</summary>
+        <p>
+          ScanLine is a compiler written from scratch in Python, with no dependencies: a lexer, a parser, a type
+          checker, an SSA intermediate representation, seven optimization passes, a vectorizer and a WebAssembly
+          encoder. The server only compiles. The module it returns runs in your browser, split across your cores,
+          so the picture costs the server nothing.
+        </p>
+        <p>
+          The language has no sine, exponential or noise built in. They are written in ScanLine itself, from
+          additions and multiplications, so a program draws the same bytes in every browser and on the server.
+          That is what makes the check above possible: the reference interpreter and the compiled code are
+          compared for equality, not for closeness. The test suite does the same for every bundled program and
+          for thousands of generated ones, with each combination of passes switched on.
+        </p>
+      </details>
+      <ul class="tags">
+        <li>Python</li><li>Compilers</li><li>SSA</li><li>WebAssembly</li><li>SIMD</li><li>Differential testing</li><li>Web Workers</li>
+      </ul>
+    </article>
 
     <!-- WorldLine -->
     <article class="project" id="project-worldline" data-project="worldline">
@@ -149,6 +256,10 @@
           <a href="https://github.com/mu8th/worldline/blob/main/docs/DESIGN.md" target="_blank" rel="noopener">Design notes</a>
         </div>
       </header>
+      <figure class="strands" data-strands>
+        <canvas aria-hidden="true"></canvas>
+        <figcaption data-strands-note></figcaption>
+      </figure>
       <div class="demo wl" data-demo="worldline">
         <div class="demo-bar">
           <p class="demo-question">One line of this Raft key-value store is wrong. Can WorldLine find a timeline in which it breaks?</p>
@@ -903,14 +1014,15 @@
     </div>
     <dl class="skill-list">
       <div><dt>Python, asyncio, FastAPI, Pydantic</dt><dd>Personal projects: every demo backend on this page, <a href="#project-faultline">FaultLine's</a> experiment runner and <a href="#project-worldline">WorldLine's</a> event loop.</dd></div>
+      <div><dt>Compilers: parsing, type checking, SSA, optimization passes, vectorization, WebAssembly</dt><dd>Personal project: <a href="#project-scanline">ScanLine</a>, which draws the top of this page.</dd></div>
       <div><dt>Distributed systems: Raft, deterministic simulation, linearizability</dt><dd>Personal project: <a href="#project-worldline">WorldLine</a>.</dd></div>
       <div><dt>APIs and contracts: OpenAPI, JSON Schema, WebSocket</dt><dd>Personal project: <a href="#project-contract">API Contract Tester</a>. SEL internship: WebSocket routing and frame handling.</dd></div>
-      <div><dt>Testing and quality: pytest, ruff, mypy, GitHub Actions</dt><dd>Personal projects: CI on every repository. Alturas internship: validation suites built to 21 CFR Part 11.</dd></div>
+      <div><dt>Testing and quality: pytest, differential fuzzing, ruff, mypy, GitHub Actions</dt><dd>Personal projects: CI on every repository, and <a href="#project-scanline">ScanLine's</a> fuzzer, which holds every build of the compiler to a reference interpreter. Alturas internship: validation suites built to 21 CFR Part 11.</dd></div>
       <div><dt>Performance: profiling, caching, query design</dt><dd>Personal project: <a href="#project-profile">Performance Profiler</a>. SEL internship: 15× faster library load and save.</dd></div>
       <div><dt>Data: SQL, T-SQL, SQLite, PostgreSQL, SQLAlchemy, pandas</dt><dd>Personal project: the <a href="#project-profile">Performance Profiler's</a> N+1 query example. Alturas internship: T-SQL data-integrity checks.</dd></div>
       <div><dt>Retrieval and ML: RAG, BM25, embeddings, Ollama, PyTorch</dt><dd>Personal project: <a href="#project-rag">CodeRAG</a>.</dd></div>
       <div><dt>Security: static analysis, secret detection</dt><dd>Personal project: <a href="#project-scan">Vulnerability Scanner</a>.</dd></div>
-      <div><dt>Also: C#, C/C++, JavaScript, WebGL, Docker, Modbus, IEC 61131-3 Structured Text</dt><dd>Personal projects: this site's visualizations and a Docker setup in each repository. SEL internship: RTAC automation work. Also coursework.</dd></div>
+      <div><dt>Also: C#, C/C++, JavaScript, Web Workers, WebGL, Docker, Modbus, IEC 61131-3 Structured Text</dt><dd>Personal projects: this site's visualizations, the worker pool that draws its hero, and a Docker setup in each repository. SEL internship: RTAC automation work. Also coursework.</dd></div>
     </dl>
   </div>
 </section>
@@ -934,23 +1046,26 @@
     </ul>
     <div class="site-footer">
       <div class="footer-inner">
-        <span>© 2026 Muath Alsawaier. HTML, CSS and JavaScript with no framework or build step; demos run on FastAPI.</span>
+        <span>© 2026 Muath Alsawaier. HTML, CSS and JavaScript with no framework or build step. The demos run on FastAPI; the sky at the top runs on your processor.</span>
         <a href="https://github.com/mu8th/portfolio-website" target="_blank" rel="noopener">Site source</a>
       </div>
     </div>
   </div>
 </footer>
 
-<script src="script.js?v=20261206"></script>
-<script src="assets/gl-stage.js?v=20261206"></script>
-<script src="assets/hero-art.js?v=20261206"></script>
-<script src="assets/hero.js?v=20261206"></script>
-<script src="assets/demo-worldline.js?v=20261206"></script>
-<script src="assets/demo-faultline.js?v=20261206"></script>
-<script src="assets/demo-contract.js?v=20261206"></script>
-<script src="assets/demo-rag.js?v=20261206"></script>
-<script src="assets/demo-scan.js?v=20261206"></script>
-<script src="assets/demo-profile.js?v=20261206"></script>
-<script src="assets/cnc-demos.js?v=20261206"></script>
+<script src="script.js?v=20261207"></script>
+<script src="assets/gl-stage.js?v=20261207"></script>
+<script src="assets/scanline-runtime.js?v=20261207"></script>
+<script src="assets/hero.js?v=20261207"></script>
+<script src="assets/demo-scanline.js?v=20261207"></script>
+<script src="assets/hero-art.js?v=20261207"></script>
+<script src="assets/worldline-strands.js?v=20261207"></script>
+<script src="assets/demo-worldline.js?v=20261207"></script>
+<script src="assets/demo-faultline.js?v=20261207"></script>
+<script src="assets/demo-contract.js?v=20261207"></script>
+<script src="assets/demo-rag.js?v=20261207"></script>
+<script src="assets/demo-scan.js?v=20261207"></script>
+<script src="assets/demo-profile.js?v=20261207"></script>
+<script src="assets/cnc-demos.js?v=20261207"></script>
 </body>
 </html>

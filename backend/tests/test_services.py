@@ -40,7 +40,7 @@ def test_summary_reports_demo_and_quality_numbers() -> None:
 
     data = summary()
     assert data["status"] == "operational"
-    assert data["live_demos"] == 9
+    assert data["live_demos"] == 10
     assert data["python_lines"] > 0
     assert data["test_functions"] > 0
     assert data["ci_workflows"] >= 1
@@ -50,8 +50,8 @@ def test_summary_reports_demo_and_quality_numbers() -> None:
 
 def test_repo_stats_counts_python_files() -> None:
     stats = repo_stats.get_stats()
-    assert stats["projects_shipped"] == 6
-    assert len(stats["repos"]) == 6
+    assert stats["projects_shipped"] == 7
+    assert len(stats["repos"]) == 7
     present = [r for r in stats["repos"] if r["present"]]
     assert present, "expected at least one sibling repo to be present"
     assert any(r["py_loc"] > 0 for r in present)

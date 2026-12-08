@@ -39,15 +39,16 @@ test fails the deployment workflow.
 
 ## 2. Run the bootstrap
 
-All seven repositories (the site and its six project repositories) must be **public** on GitHub first (the script clones
-them without credentials). Then, from your own machine:
+All eight repositories (the site and its seven project repositories) must be **public** on GitHub first (the script clones
+them without credentials). It checks that before it changes anything: if one cannot be reached, it stops and the
+running site keeps its previous version. Then, from your own machine:
 
 ```sh
 ssh ubuntu@<VM public IP>
 curl -fsSL https://raw.githubusercontent.com/mu8th/portfolio-website/main/deploy/oracle/setup.sh | sudo bash
 ```
 
-The script installs Caddy and uv, clones the seven repos into `/opt/portfolio`,
+The script installs Caddy and uv, clones the eight repos into `/opt/portfolio`,
 builds two virtual environments, writes the systemd units and the Caddyfile,
 starts everything, and smoke-tests it. When it finishes, open
 `http://<VM public IP>/`.
