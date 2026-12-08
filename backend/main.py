@@ -410,19 +410,32 @@ class _PublicStaticFiles(StaticFiles):
     ``.git``, ``.github``, the backend package and deploy tooling. None of that
     is part of the public site, so anything whose first path segment is not an
     approved web asset is answered with 404 instead of leaking the file.
+
+    The page itself goes out marked ``no-cache``: a browser may keep it, but
+    must ask whether it changed before showing it again. Without that, a page
+    with no caching header is reused for about a tenth of its age, and the page
+    names its scripts and styles by version: for days after a deploy, a
+    returning visitor could get the old markup with the new scripts.
     """
 
     ALLOWED_SEGMENTS = frozenset({"index.html", "script.js", "styles.css", "assets",
-                                  "robots.txt", "sitemap.xml"})
+                                  "robots.txt", "sitemap.xml", "favicon.ico"})
 
-    async def get_response(self, path: str, scope) -> PlainTextResponse:
+    async def get_response(self, path: str, scope) -> Response:
         # Starlette normalizes with os.path.normpath, so on Windows the
         # separator is a backslash and the root path arrives as ".". Split on
         # both separators and drop "." / ".." to be platform-proof.
         segments = [seg for seg in re.split(r"[/\\]+", path) if seg not in (".", "..")]
         if segments and segments[0] not in self.ALLOWED_SEGMENTS:
             return PlainTextResponse("Not Found", status_code=404)
-        return await super().get_response(path, scope)
+        if segments == ["favicon.ico"]:
+            # The page links its icons under assets/, but crawlers and link
+            # previews ask for this address without reading the page.
+            path = "assets/favicon.ico"
+        response = await super().get_response(path, scope)
+        if not segments or segments[-1].endswith(".html"):
+            response.headers["Cache-Control"] = "no-cache"
+        return response
 
 
 # Serve the static site from the same process so a single port can host both the
